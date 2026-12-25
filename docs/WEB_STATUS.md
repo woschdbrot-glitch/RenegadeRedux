@@ -9,11 +9,15 @@ Dieser Stand ist für eine neue Sitzung gedacht, die hier weitermacht. Siehe auc
 Mission 1 (Intro/Kampagnenstart) wurde mit der echten Steam-Installation des Inhabers
 geprüft und rendert korrekt (Video, Logo, 3D-Szene).
 
-**M1 (Übersetzen) – erreicht am 2026-12-25, vom Inhaber im eigenen Browser
-bestätigt.** Das `.wasm` baut, linkt fehlerfrei, startet im Browser und läuft
-bis exakt zum ersten Dateizugriff (siehe "Erster Lauf im Browser" unten) –
-genau das verlangt M1. Formelle Abnahme steht noch aus (reine Formsache, der
-Inhaber kann das jederzeit bestätigen).
+**M1 (Übersetzen) – abgenommen am 2026-12-25.** Das `.wasm` baut, linkt
+fehlerfrei, startet im Browser und läuft bis exakt zum ersten Dateizugriff
+(siehe "Erster Lauf im Browser" unten) – der Inhaber hat das im eigenen
+Chrome/Edge bestätigt (gleiches "Invalid working folder"-Popup wie beim
+nativen Build ohne Spieldaten).
+
+**M2 (Dateien) – freigegeben am 2026-12-25, in Arbeit.** Ziel: Ordnerauswahl im
+Browser, Kopie in OPFS, Zugriff aus einem Worker; Abnahme ist, dass die Engine
+die MIX-Archive des Inhabers liest und ein Level ohne Bild lädt.
 
 ### Commando linkt jetzt für Emscripten (2026-12-25)
 
