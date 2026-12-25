@@ -21,6 +21,8 @@ Process::~Process()
 	if (mHandle) {
 #if defined(OPENW3D_WIN32)
 		CloseHandle(mHandle);
+#elif defined(__EMSCRIPTEN__)
+		// Never reached: Create_Process() never hands out a real handle here.
 #elif defined(OPENW3D_SDL3)
 		SDL_DestroyProcess(mHandle);
 #endif
@@ -54,6 +56,9 @@ bool Process::Wait(bool block)
 	} else {
 		return false;
 	}
+#elif defined(__EMSCRIPTEN__)
+	// Never reached: mHandle is always nullptr here (see Create_Process()).
+	return true;
 #elif defined(OPENW3D_SDL3)
 	int exit_code;
 	while (!SDL_WaitProcess(mHandle, block, &exit_code)) {
@@ -82,6 +87,9 @@ bool Process::Kill()
 	CloseHandle(mHandle);
 	mHandle = nullptr;
 	mReturnCode = -1;
+	return true;
+#elif defined(__EMSCRIPTEN__)
+	// Never reached: mHandle is always nullptr here (see Create_Process()).
 	return true;
 #elif defined(OPENW3D_SDL3)
 	if (!SDL_KillProcess(mHandle, true)) {
@@ -122,6 +130,9 @@ Process *ProcessManager::Create_Process(const char * const *args)
 	}
 	CloseHandle(process_information.hThread);
 	return new Process(process_information.hProcess, process_information.dwProcessId);
+#elif defined(__EMSCRIPTEN__)
+	// No process spawning in a browser tab; every caller already handles a nullptr here.
+	return nullptr;
 #elif defined(OPENW3D_SDL3)
 	SDL_Process *sdl_process = SDL_CreateProcess(args, false);
 	if (!sdl_process) {

@@ -84,10 +84,15 @@ typedef struct tThreadInfoType {
 
 #else
 
+// No real SEH-style exception reporting on this platform yet; crashes still show up as a
+// browser-level WASM trap. Register_Thread_ID takes an optional third (main-thread) argument
+// on Windows too, so accept it here as well.
 #define Is_Trying_To_Exit() false
-#define Register_Thread_ID(ID, NAME)
+#define Register_Thread_ID(...)
 #define Unregister_Thread_ID(ID, NAME)
 #define Set_Exit_On_Exception(V)
+inline void Register_Application_Exception_Callback(void (*)(void)) {}
+inline void Register_Application_Version_Callback(const char *(*)(void)) {}
 
 #endif	//_MSC_VER
 

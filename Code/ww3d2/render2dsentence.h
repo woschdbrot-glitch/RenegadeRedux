@@ -103,6 +103,8 @@ private:
 	void							Create_GDI_Font( const char *font_name );
 	void							Free_GDI_Font( void );
 	const CharDataStruct *	Store_GDI_Char( unichar_t ch );
+	#else
+	const CharDataStruct *	Store_Null_Char( unichar_t ch );
 	#endif
 
 	void							Update_Current_Buffer( int char_width );

@@ -53,6 +53,7 @@ void Print_Win32Error(unsigned int win32Error)
 
 #else // !_WIN32
 
+HWND MainWindow = nullptr;
 bool GameInFocus = false;
 
 #endif // _WIN32

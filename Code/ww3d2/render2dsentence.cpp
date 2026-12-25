@@ -1065,7 +1065,7 @@ FontCharsClass::FontCharsClass (void) :
 	GDIBitmap( nullptr ),
 	GDIBitmapBits ( nullptr ),
 	MemDC( nullptr ),
-#endif
+#endif // No FreeType and no Win32 GDI here: Get_Char_Data() falls back to blank glyphs (see Store_Null_Char) until a real text backend lands at M3.
 	CurrPixelOffset( 0 ),
 	PointSize( 0 ),
 	CharHeight( 0 ),
@@ -1101,7 +1101,7 @@ FontCharsClass::~FontCharsClass (void)
 	Free_Freetype_Font();
 #elif defined _WIN32
 	Free_GDI_Font();
-#endif
+#endif // No text backend to free here; nothing was allocated by the constructor either.
 	Free_Character_Arrays();
 	return ;
 }
@@ -1132,6 +1132,8 @@ FontCharsClass::Get_Char_Data (unichar_t ch)
 		retval = Store_Freetype_Char( ch );
 #elif defined _WIN32
 		retval = Store_GDI_Char( ch );
+#else
+		retval = Store_Null_Char( ch );
 #endif
 	}
 
@@ -1716,6 +1718,42 @@ FontCharsClass::Free_GDI_Font (void)
 	}
 
 	return ;
+}
+
+#else // !OPENW3D_FREETYPE_BUILD && !_WIN32
+
+////////////////////////////////////////////////////////////////////////////////////
+//
+//	Add_Font, Remove_Font, Store_Null_Char
+//
+//	No text rendering backend is wired up for this platform yet (that's M3 work,
+//	see CLAUDE.md's milestone list); until then every glyph is a blank, zero-width
+//	placeholder so menus lay out without crashing instead of actually showing text.
+//
+////////////////////////////////////////////////////////////////////////////////////
+void FontCharsClass::Add_Font(const char *)
+{
+}
+
+void FontCharsClass::Remove_Font(const char *)
+{
+}
+
+const FontCharsClass::CharDataStruct *FontCharsClass::Store_Null_Char(unichar_t ch)
+{
+	CharDataStruct *char_data	= new CharDataStruct;
+	char_data->Value				= ch;
+	char_data->Width				= 0;
+	char_data->Buffer				= nullptr;
+
+	if ( ch < 256 ) {
+		ASCIICharArray[ch] = char_data;
+	} else {
+		Grow_Unicode_Array( ch );
+		UnicodeCharArray[ch - FirstUnicodeChar] = char_data;
+	}
+
+	return char_data;
 }
 #endif
 

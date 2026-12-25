@@ -40,6 +40,7 @@ static uint32_t last_mouse_time = 0;
 
 bool						DirectInput::MouseLock = true;		// OpenW3D: lock mouse to window (not implemented for SDL3)
 bool						DirectInput::MenuMode = false;
+bool						DirectInput::Passive = false;
 
 // SDL3 reads the mouse itself; raw input is not used here.
 void DirectInput::Process_Raw_Input( void * ) {}

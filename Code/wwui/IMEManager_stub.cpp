@@ -31,4 +31,36 @@ IMEManager* IMEManager::Create(HWND)
 	return nullptr;
 }
 
+// Create() always returns nullptr here, so none of these ever run in practice; they only
+// need to exist because calling code holds an IMEManager* and compiles a call through it.
+void IMEManager::Activate(void)
+{
+}
+
+void IMEManager::Deactivate(void)
+{
+}
+
+void IMEManager::Disable(void)
+{
+}
+
+void IMEManager::Enable(void)
+{
+}
+
+void IMEManager::GetTargetClause(unsigned int &start, unsigned int &end)
+{
+	start = 0;
+	end = 0;
+}
+
+unsigned int IMEManager::GetGuideline(unichar_t *outString, int length)
+{
+	if (outString != nullptr && length > 0) {
+		outString[0] = 0;
+	}
+	return 0;
+}
+
 } // namespace IME

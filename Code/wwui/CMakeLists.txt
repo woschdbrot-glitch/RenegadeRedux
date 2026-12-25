@@ -15,6 +15,7 @@ set(WWUI_SRC
     imagectrl.cpp
     $<$<BOOL:${WIN32}>:IMECandidate.cpp>
     $<$<BOOL:${WIN32}>:IMECandidateCtrl.cpp>
+    $<$<NOT:$<BOOL:${WIN32}>>:IMECandidateCtrl_stub.cpp>
     $<$<BOOL:${WIN32}>:IMEManager.cpp>
     $<$<NOT:$<BOOL:${WIN32}>>:IMEManager_stub.cpp>
     inputctrl.cpp
@@ -98,8 +99,10 @@ target_compile_definitions(wwui PRIVATE
 
 target_link_libraries(wwui PRIVATE
     wwcommon
-    imm32
 )
+if(WIN32)
+    target_link_libraries(wwui PRIVATE imm32)
+endif()
 
 target_sources(wwui PRIVATE ${WWUI_SRC})
 

@@ -9,7 +9,7 @@ set(WWUTIL_SRC
     soutil.cpp
     soutil.h
     $<$<BOOL:${WIN32}>:stackdump-windows.cpp>
-    $<$<BOOL:${LINUX}>:stackdump-linux.cpp>
+    $<$<OR:$<BOOL:${LINUX}>,$<BOOL:${EMSCRIPTEN}>>:stackdump-linux.cpp>
     stackdump.h
 )
 
