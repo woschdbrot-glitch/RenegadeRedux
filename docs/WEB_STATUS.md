@@ -9,13 +9,11 @@ Dieser Stand ist für eine neue Sitzung gedacht, die hier weitermacht. Siehe auc
 Mission 1 (Intro/Kampagnenstart) wurde mit der echten Steam-Installation des Inhabers
 geprüft und rendert korrekt (Video, Logo, 3D-Szene).
 
-**M1 (Übersetzen) – vom Inhaber am 2026-12-25 freigegeben, in Arbeit, Kernziel
-erreicht, aber noch nicht formell abgenommen.** Das `.wasm` baut, linkt
-fehlerfrei und startet nachweislich in einem Browser (siehe "Erster Lauf im
-Browser" unten) – das war der offene Teil von M1. Noch zu prüfen, bevor M1 als
-abgenommen gilt: ein echter Browser auf diesem PC (bisher nur automatisiert
-über Playwright/Chromium geprüft) und das genaue Verhalten am ersten
-Dateizugriff (kommt ohnehin erst mit M2 wirklich zum Tragen).
+**M1 (Übersetzen) – erreicht am 2026-12-25, vom Inhaber im eigenen Browser
+bestätigt.** Das `.wasm` baut, linkt fehlerfrei, startet im Browser und läuft
+bis exakt zum ersten Dateizugriff (siehe "Erster Lauf im Browser" unten) –
+genau das verlangt M1. Formelle Abnahme steht noch aus (reine Formsache, der
+Inhaber kann das jederzeit bestätigen).
 
 ### Commando linkt jetzt für Emscripten (2026-12-25)
 
@@ -59,10 +57,17 @@ automatisiert geprüft, nicht im echten Browser des Inhabers:
 - Kein sichtbares Bild (erwartet – das Null-Grafik-Backend für M1 zeichnet
   absichtlich noch nichts, richtiges Bild kommt erst mit M3/WebGPU).
 
-**Noch nicht geprüft:** ein echter Browser (Chrome/Edge) auf diesem PC, und ob
-der genau vorhergesagte Haltepunkt (erster Dateizugriff) tatsächlich der ist,
-wo das Programm als Nächstes etwas versucht – das wird mit M2 (Dateizugriff)
-ohnehin sichtbar.
+**Im echten Browser des Inhabers bestätigt (2026-12-25):** Chrome/Edge zeigt
+beim Aufruf von `localhost` ein Popup: "Set working folder and try again... /
+Invalid working folder" – dieselbe Meldung wie beim nativen Windows-Build ohne
+Spieldaten (M0-Test). Das ist kein Fehler, sondern genau der erwartete
+Haltepunkt: das Programm läuft durch den Start, sucht zum ersten Mal nach einer
+echten Spieldatei (`data/always.dat`), findet sie nicht (im Browser gibt es
+noch keine Spieldaten – das kommt erst mit M2) und meldet das ehrlich, genau
+wie das native Programm es in derselben Lage tut.
+
+**M1 ist damit erreicht:** Das `.wasm` lädt, startet im Browser und läuft bis
+exakt zum ersten Dateizugriff, nicht weiter und nicht eher.
 
 Bisher (vor dem 2026-12-25-Durchbruch oben, weiterhin gültig):
 
