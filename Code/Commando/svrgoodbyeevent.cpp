@@ -97,16 +97,21 @@ cSvrGoodbyeEvent::Act(void)
 
 		cNetwork::PClientConnection->Destroy_Connection(0);	// destroy connection to server
 
+#ifdef OPENW3D_GAMESPY
 		if (cGameSpyAdmin::Get_Is_Launched_From_Gamespy()) {
 			DlgMPConnectionRefused::DoDialog(TRANSLATION(IDS_MP_SERVER_SHUT_DOWN), true);
-		} else {
+		} else
+#endif // OPENW3D_GAMESPY; Get_Is_Launched_From_Gamespy() is always false here.
+		{
 			DlgMsgBox::DoDialog(TRANSLATION(IDS_MENU_SERVER_MESSAGE_TITLE), TRANSLATION(IDS_MP_SERVER_SHUT_DOWN));
 		}
 
 		//
 		//	Close out the win screen dialog (if its up)
 		//
+#ifdef OPENW3D_GAMESPY
 		CNCWinScreenMenuClass::Close_Dialog ();
+#endif // OPENW3D_GAMESPY; the win screen only shows for multiplayer (milestone M7).
 
 		WWAudioClass::Get_Instance()->Create_Instant_Sound("System_Message", Matrix3D(1));
 

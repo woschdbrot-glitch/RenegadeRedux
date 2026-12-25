@@ -1198,13 +1198,16 @@ void 	ConsoleGameModeClass::Parse_Input( char * string )
 				}
 			}
 			*/
-      } else if (GameModeManager::Find("WOL")->Is_Active()) {
+      }
+#ifdef OPENW3D_GAMESPY
+	  else if (GameModeManager::Find("WOL")->Is_Active()) {
 				RefPtr<WWOnline::Session> wolSession = WWOnline::Session::GetInstance(false);
 
 				if (wolSession.IsValid()) {
 					wolSession->SendPublicMessage(string);
 				}
       }
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 	} else {
 		ConsoleFunctionManager::Parse_Input( string );
 	}

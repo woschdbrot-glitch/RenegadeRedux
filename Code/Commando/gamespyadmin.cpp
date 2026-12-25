@@ -54,6 +54,7 @@ bool					cGameSpyAdmin::IsServerGamespyListed			= false;
 unsigned					cGameSpyAdmin::GameHostIp							= 0;
 uint16_t				cGameSpyAdmin::GameHostPort						= 0;
 WideStringClass	cGameSpyAdmin::PasswordAttempt;
+WideStringClass	cGameSpyAdmin::PlayerNickname;
 
 // It's 2:00am....see DoDialog below..
 cGameSpyAdmin theGameSpy;

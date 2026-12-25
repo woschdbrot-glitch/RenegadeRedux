@@ -370,6 +370,7 @@ MPSettingsMgrClass::Are_Alternate_Skins_Unlocked (void)
 		//
 		//	Do we have a valid WOL session to query?
 		//
+#ifdef OPENW3D_GAMESPY
 		RefPtr<WWOnline::Session> wol_session = WWOnline::Session::GetInstance ();
 		if (wol_session.IsValid ()) {
 
@@ -411,6 +412,7 @@ MPSettingsMgrClass::Are_Alternate_Skins_Unlocked (void)
 			}
 
 		} else {
+#endif // OPENW3D_GAMESPY
 
 			//
 			//	First, build a time structure representing when the skins are unlocked for everybody
@@ -426,7 +428,9 @@ MPSettingsMgrClass::Are_Alternate_Skins_Unlocked (void)
 			//
 			time_t curr_time;
 			AreSkinsUnlocked = (::time (&curr_time) >= expire_time);
+#ifdef OPENW3D_GAMESPY
 		}
+#endif // OPENW3D_GAMESPY
 	}
 
 	return AreSkinsUnlocked;

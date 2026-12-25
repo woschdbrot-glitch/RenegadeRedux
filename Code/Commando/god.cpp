@@ -247,12 +247,14 @@ cPlayer * cGod::Create_Player(int client_id, const WideStringClass & name,
 	if (is_new) {
 		p_player->Init();
 
+#ifdef OPENW3D_GAMESPY
 		GameModeClass* gameMode = GameModeManager::Find("WOL");
 
 		if (gameMode && gameMode->Is_Active()) {
 			WolGameModeClass* wolGame = reinterpret_cast<WolGameModeClass*>(gameMode);
 			wolGame->Init_WOL_Player(p_player);
 		}
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 	}
 
 	return p_player;

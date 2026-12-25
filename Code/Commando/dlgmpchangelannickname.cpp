@@ -101,7 +101,9 @@ void DlgMpChangeLanNickname::On_Command(int ctrlID, int message, unsigned int pa
 		WideStringClass nickname = Get_Dlg_Item_Text (IDC_NICKNAME_EDIT);
 		cNetInterface::Set_Nickname (nickname);
 
+#ifdef OPENW3D_GAMESPY
 		MPLanGameListMenuClass::Set_Update_Nickname();
+#endif // OPENW3D_GAMESPY; the LAN game list is milestone M7.
 
 		End_Dialog();
 	}

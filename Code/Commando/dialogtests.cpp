@@ -83,7 +83,9 @@
 #include "dlgmultiplayoptions.h"
 #include "WWAudio.h"
 #include "dlgmplanhostoptions.h"
+#ifdef _WIN32
 #include "shellapi.h"
+#endif
 #include "gamespyadmin.h"
 #include "dlgmpwolmain.h"
 #include "specialbuilds.h"
@@ -284,12 +286,16 @@ SplashOutroMenuDialogClass::On_Command (int ctrl_id, int /* mesage_id */, unsign
 	switch (ctrl_id)
 	{
 		case IDC_BUY_RENEGADE:
+#ifdef _WIN32
 			::ShellExecuteA (nullptr, "open", "http://www.ea.com/storeEntry.jsp?sDestinationURL=DETAIL&sSku=14180W&sEntryPoint=EXPSITE", nullptr, nullptr, SW_SHOW);
+#endif
 			Stop_Main_Loop (EXIT_SUCCESS);
 			break;
 
 		case IDC_VISIT_WEB_BUTTON:
+#ifdef _WIN32
 			::ShellExecuteA (nullptr, "open", "http://www.westwood.com/games/ccuniverse/renegade", nullptr, nullptr, SW_SHOW);
+#endif
 			Stop_Main_Loop (EXIT_SUCCESS);
 			break;
 
@@ -471,6 +477,7 @@ GameSpyMainDialogClass::On_Command (int ctrl_id, int mesage_id, unsigned int par
 
 		case IDC_MENU_GAMESPY_HOST:
 			{
+#ifdef OPENW3D_GAMESPY
 				if (!DetectingBandwidth) {
 					RefPtr<SerialWait> serverWait = SerialWait::Create();
 					WWASSERT(serverWait.IsValid());
@@ -480,6 +487,7 @@ GameSpyMainDialogClass::On_Command (int ctrl_id, int mesage_id, unsigned int par
 					RefPtr<WaitCondition> bandwidth_wait = BandwidthCheckerClass::Detect();
 					DlgWOLWait::DoDialog(TRANSLATE (IDS_MENU_DETECTING_BANDWIDTH), bandwidth_wait, this);
 				}
+#endif // OPENW3D_GAMESPY; hosting via GameSpy is milestone M7.
 			}
 			break;
 
@@ -497,7 +505,7 @@ GameSpyMainDialogClass::On_Command (int ctrl_id, int mesage_id, unsigned int par
 //	Static member initialization
 ////////////////////////////////////////////////////////////////
 void GameSpyMainDialogClass::Host_Game(void) {
-
+#ifdef OPENW3D_GAMESPY
 	GameInitMgrClass::Initialize_LAN();
 
 	/*
@@ -536,6 +544,7 @@ void GameSpyMainDialogClass::Host_Game(void) {
 	*/
 
 	START_DIALOG (MPLanHostOptionsMenuClass);
+#endif // OPENW3D_GAMESPY; hosting via GameSpy is milestone M7.
 }
 
 
@@ -781,8 +790,10 @@ InternetMainDialogClass::On_Command (int ctrl_id, int mesage_id, unsigned int pa
 	{
 		case IDC_MENU_MP_INTERNET_WOL:
 		{
+#ifdef OPENW3D_GAMESPY
 			GameInitMgrClass::Initialize_WOL ();
 			START_DIALOG (MPWolMainMenuClass);
+#endif // OPENW3D_GAMESPY; WOL matchmaking is milestone M7.
 			break;
 		}
 
@@ -1182,6 +1193,7 @@ MPJoinMenuClass::On_Init_Dialog (void)
 void
 MPJoinMenuClass::On_Command (int ctrl_id, int message_id, unsigned int param)
 {
+#ifdef OPENW3D_GAMESPY
 	if (ctrl_id == IDC_MENU_MP_JOING_BUTTON) {
 		ListCtrlClass *list_ctrl = (ListCtrlClass *)Get_Dlg_Item (IDC_GAME_LIST);
 
@@ -1208,6 +1220,7 @@ MPJoinMenuClass::On_Command (int ctrl_id, int message_id, unsigned int param)
 			}
 		}
 	}
+#endif // OPENW3D_GAMESPY; joining a WOL/GameSpy game is milestone M7.
 
 	MenuDialogClass::On_Command (ctrl_id, message_id, param);
 	return ;

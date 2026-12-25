@@ -53,7 +53,9 @@
 #include "slavemaster.h"
 #include "gamesideservercontrol.h"
 #include "gamedata.h"
+#ifdef OPENW3D_GAMESPY
 #include "nat.h"
+#endif
 #include "ConsoleMode.h"
 #include "WWOnline/WOLServer.h"
 #include "Notify.h"
@@ -447,6 +449,7 @@ void AutoRestartClass::Think(void)
 			/*
 			** We have to wait for the firewall thread to discover the local IP before we can build the game.
 			*/
+#ifdef OPENW3D_GAMESPY
 			if (GameMode) {
 				if (FirewallHelper.Get_Local_Address() == 0) {
 					if (TIMEGETTIME() - time < 1000 * 6) {
@@ -454,6 +457,7 @@ void AutoRestartClass::Think(void)
 					}
 				}
 			}
+#endif // OPENW3D_GAMESPY; this whole auto-restart flow only runs after a WOL login event.
 
 			/*
 			** Work out what type of game to create.

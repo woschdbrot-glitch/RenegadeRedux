@@ -95,8 +95,10 @@ cGameSpyScChallengeEvent::Act
 	//
 	// Respond to the server's challenge
 	//
+#ifdef OPENW3D_GAMESPY
 	cGameSpyCsChallengeResponseEvent * p_event = new cGameSpyCsChallengeResponseEvent;
 	p_event->Init(ChallengeString);
+#endif // OPENW3D_GAMESPY; this event is never sent without GameSpy (milestone M7).
 
 	Set_Delete_Pending();
 }

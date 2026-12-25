@@ -155,7 +155,9 @@
 #include "dlgcncpurchasemainmenu.h"
 #include "realcrc.h"
 #include "gamespyadmin.h"
+#ifdef OPENW3D_GAMESPY
 #include "GameSpyBanList.h"
+#endif
 #include "specialbuilds.h"
 #include "lightsolve.h"
 #include "lightsolvecontext.h"
@@ -3878,6 +3880,7 @@ public:
 			if (The_Game() && The_Game()->IsDedicated.Is_True()) {
 
 				char upstring[256] = "?";
+#ifdef _WIN32
 				char timestr[256] = "?";
 				FILETIME creation;
 				FILETIME exit;
@@ -3896,6 +3899,7 @@ public:
 						}
 					}
 				}
+#endif // _WIN32; process start time display is Windows-only, left as "?" elsewhere.
 
 				GameModeClass* game = GameModeManager::Find("Combat");
 				if (game && game->Is_Active()) {
@@ -4007,10 +4011,13 @@ public:
 
 							char addr_string[128];
 							sockaddr_in *addr = &client->Get_Address();
-							sprintf(addr_string, "%d.%d.%d.%d;%d", 	(int)(addr->sin_addr.S_un.S_un_b.s_b1),
-																					(int)(addr->sin_addr.S_un.S_un_b.s_b2),
-																					(int)(addr->sin_addr.S_un.S_un_b.s_b3),
-																					(int)(addr->sin_addr.S_un.S_un_b.s_b4),
+							// in_addr has no S_un/S_un_b union outside Windows; its bytes are the
+							// same either way, so read them directly in their stored (network) order.
+							const unsigned char *addr_bytes = reinterpret_cast<const unsigned char *>(&addr->sin_addr.s_addr);
+							sprintf(addr_string, "%d.%d.%d.%d;%d", 	(int)(addr_bytes[0]),
+																					(int)(addr_bytes[1]),
+																					(int)(addr_bytes[2]),
+																					(int)(addr_bytes[3]),
 																					static_cast<unsigned int>(ntohs(addr->sin_port)));
 							const size_t addr_string_len = ::strlen(addr_string);
 							char local_addr_string[128];
@@ -4048,7 +4055,7 @@ public:
 	virtual	const char * Get_Name( void ) override	{ return "kick"; }
 	virtual	const char * Get_Help( void ) override	{ return "KICK [<Nickname>|<Id>] - Kick a user from the game."; }
 	bool KickWOLUser(const WideStringClass & user_name) {
-
+#ifdef OPENW3D_GAMESPY
 		GameModeClass* game = GameModeManager::Find("WOL");
 
 		if (game && game->Is_Active()) {
@@ -4064,6 +4071,7 @@ public:
 				}
 			}
 		}
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 		return false;
 	}
 	bool KickWOLUser(int id) {
@@ -4074,9 +4082,11 @@ public:
 		return false;
 	}
 	bool KickGameSpyUser(int id) {
+#ifdef OPENW3D_GAMESPY
 		if (cGameSpyAdmin::Is_Gamespy_Game()) {
 			return GameSpyBanList.Kick_Player(id);
 		}
+#endif // OPENW3D_GAMESPY; Is_Gamespy_Game() is always false here.
 		return false;
 	}
 	bool KickGameSpyUser(const WideStringClass & user_name) {
@@ -4138,7 +4148,7 @@ public:
 	virtual	const char * Get_Name( void ) override	{ return "ban"; }
 	virtual	const char * Get_Help( void ) override	{ return "BAN [<Nickname>|<Id>] - Permanently ban a user from this server(GameSpy & WOL mode only)."; }
 	virtual	void Activate( const char * input ) override {
-
+#ifdef OPENW3D_GAMESPY
 		GameModeClass* wolgame = GameModeManager::Find("WOL");
 		bool is_wol = false;
 		if (wolgame && wolgame->Is_Active()) {
@@ -4200,6 +4210,7 @@ public:
 				}
 			}
 		}
+#endif // OPENW3D_GAMESPY; banning requires GameSpy or WOL, neither active here.
 	}
 };
 
@@ -4210,9 +4221,9 @@ public:
 	virtual	const char * Get_Help( void ) override	{ return "ALLOW [<Nickname>|<Id>] - Remove user channel ban from this server (WOL mode only)."; }
 	virtual	void Activate( const char * input ) override {
 
-		GameModeClass* game = GameModeManager::Find("WOL");
-
 		if (!input || !(*input)) return;
+#ifdef OPENW3D_GAMESPY
+		GameModeClass* game = GameModeManager::Find("WOL");
 
 		if (game && game->Is_Active()) {
 
@@ -4225,6 +4236,7 @@ public:
 				}
 			}
 		}
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 	}
 };
 
@@ -4243,6 +4255,7 @@ public:
 			is_wol = true;
 		}
 
+#ifdef OPENW3D_GAMESPY
 		if (is_wol) {
 			RefPtr<WWOnline::Session> wol_session = WWOnline::Session::GetInstance(false);
 			if (wol_session.IsValid()) {
@@ -4267,6 +4280,9 @@ public:
 				}
 			}
 		}
+#else
+		(void)is_wol;
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 	}
 };
 
@@ -4700,7 +4716,7 @@ public:
 		} else {
 
 			unsigned ip = p_player->Get_Ip_Address();
-			HOSTENT * p_host = ::gethostbyaddr((char *) &ip, sizeof(ip), AF_INET);
+			struct hostent * p_host = ::gethostbyaddr((char *) &ip, sizeof(ip), AF_INET);
 			char resolved_ip[100] = "";
 			if (p_host != nullptr) {
 				::sprintf(resolved_ip, "(%s)", p_host->h_name);

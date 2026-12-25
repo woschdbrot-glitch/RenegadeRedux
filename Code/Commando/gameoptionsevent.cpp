@@ -86,6 +86,7 @@ cGameOptionsEvent::Act(void)
 
 	The_Game()->Set_Hosted_Game_Number(HostedGameNumber);
 
+#ifdef OPENW3D_GAMESPY
 	if (!IS_SOLOPLAY) {
 		DialogBaseClass* dialog = DialogMgrClass::Find_Dialog((int)RenegadeDialogID::IDD_MULTIPLAY_CONNECTING);
 
@@ -93,6 +94,7 @@ cGameOptionsEvent::Act(void)
 	 		((DlgMPConnect*)dialog)->Connected(The_Game());
 		}
 	}
+#endif // OPENW3D_GAMESPY; multiplayer (including LAN) is milestone M7.
 }
 
 //-----------------------------------------------------------------------------
@@ -160,6 +162,7 @@ cGameOptionsEvent::Import_Creation(BitStreamClass & packet)
 	The_Game()->Set_Mod_Name(mod_name);
 	The_Game()->Set_Map_Name(map_name);
 
+#ifdef OPENW3D_GAMESPY
 	if (!IS_SOLOPLAY) {
 		if (!The_Game()->Is_Map_Valid()) {
 			DialogBaseClass* dialog = DialogMgrClass::Find_Dialog((int)RenegadeDialogID::IDD_MULTIPLAY_CONNECTING);
@@ -174,6 +177,7 @@ cGameOptionsEvent::Import_Creation(BitStreamClass & packet)
 			DlgMPConnectionRefused::DoDialog(tval, false);
 		}
 	}
+#endif // OPENW3D_GAMESPY; multiplayer (including LAN) is milestone M7.
 
 #endif // MULTIPLAYERDEMO
 

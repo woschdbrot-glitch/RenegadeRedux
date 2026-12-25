@@ -134,7 +134,9 @@ bool Open_Menu (const std::string &name)
 		{ "difficulty",	Start<DifficultyMenuClass> },
 		{ "options",		Start<OptionsMenuClass> },
 		{ "character",		Start<CharacterOptionsMenuClass> },
+#ifdef OPENW3D_GAMESPY
 		{ "multiplay",		Start<MultiplayOptionsMenuClass> },
+#endif
 		{ "cheat",			Start<CheatOptionsMenuClass> },
 		{ "movies",			Start<MovieOptionsMenuClass> },
 		{ "preview",		Start<PreviewOptionsMenuClass> },
@@ -143,7 +145,9 @@ bool Open_Menu (const std::string &name)
 		{ "save",			Start<SaveGameMenuClass> },
 		{ "keysets",		Start<ControlSaveLoadMenuClass> },
 		{ "quit",			Start<QuitVerificationDialogClass> },
+#ifdef OPENW3D_GAMESPY
 		{ "lan",				Start<MPLanGameListMenuClass> },
+#endif
 		{ "internet",		Start<InternetMainDialogClass> },
 		{ "gamespy",		Start<GameSpyMainDialogClass> },
 		{ "gsoptions",		Start<GameSpyOptionsDialogClass> },
@@ -151,12 +155,16 @@ bool Open_Menu (const std::string &name)
 		{ "splashout",		Start<SplashOutroMenuDialogClass> },
 		{ "reference",		CnCReferenceMenuClass::Display },
 		{ "help",			Start<HelpScreenDialogClass> },
+#ifdef OPENW3D_GAMESPY
 		{ "serverinfo",	Start<CNCServerInfoDialogClass> },
 		{ "teaminfo",		Start<CNCTeamInfoDialogClass> },
 		{ "battleinfo",	Start<CNCBattleInfoDialogClass> },
 		{ "win",				Start<CNCWinScreenMenuClass> },
+#endif
 		{ "sidebar",		Start<SidebarHelpDialogClass> },
+#ifdef OPENW3D_GAMESPY
 		{ "chat",			Start<MPIngameChatPopupClass> },
+#endif
 		{ "death",			Start<DeathOptionsPopupClass> },
 		{ "failed",			Start<FailedOptionsPopupClass> },
 		{ "score",			Start<ScoreScreenDialogClass> },
@@ -172,6 +180,7 @@ bool Open_Menu (const std::string &name)
 		Start_On_Tab<TechOptionsMenuClass> (IDC_TABCTRL, arg);
 	} else if (base == "controls") {
 		Start_On_Tab<ControlsMenuClass> (IDC_CONTROL_TABCTRL, arg);
+#ifdef OPENW3D_GAMESPY
 	} else if (base == "host") {
 		GameInitMgrClass::Initialize_LAN ();
 		delete PTheGameData;
@@ -179,6 +188,7 @@ bool Open_Menu (const std::string &name)
 		The_Game ()->Set_QuickMatch_Server (false);
 		The_Game ()->Load_From_Server_Config ();
 		Start_On_Tab<MPLanHostOptionsMenuClass> (IDC_TABCTRL, arg);
+#endif
 	} else if (base == "eva") {
 		EncyclopediaMgrClass::Reveal_All_Objects ();
 		EVAEncyclopediaMenuClass::Display (EVAEncyclopediaMenuClass::TAB_ID (arg));

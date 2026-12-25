@@ -75,7 +75,9 @@
 #include "gdcnc.h"
 #include "wolgmode.h"
 #include "font3d.h"
+#ifdef OPENW3D_GAMESPY
 #include "nat.h"
+#endif
 #include "csdamageevent.h"
 #include "sctextobj.h"
 #include "widestring.h"
@@ -520,6 +522,7 @@ void cGameData::Set_Ip_And_Port(void)
 	//
 	// IP is set automatically in WOL unless there is an IP override and a port overrride.
 	//
+#ifdef OPENW3D_GAMESPY
 	if (GameModeManager::Find("WOL")->Is_Active()) {
 
 		if (g_ip_override == INADDR_NONE || WOLNATInterface.Get_Force_Port() == 0) {
@@ -530,6 +533,7 @@ void cGameData::Set_Ip_And_Port(void)
 			}
 		}
 	}
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 
 	//WWASSERT(ip != 0);
 	Set_Ip_Address(ip);
@@ -1255,6 +1259,7 @@ void cGameData::Begin_Intermission(void)
 {
 	// If we are transitioning from one game to another we must first end the
 	// previous game.
+#ifdef OPENW3D_GAMESPY
 	GameModeClass* gameMode = GameModeManager::Find("WOL");
 
 	if (gameMode && gameMode->Is_Active()) {
@@ -1271,6 +1276,7 @@ void cGameData::Begin_Intermission(void)
 	if (!ConsoleBox.Is_Exclusive()) {
 		START_DIALOG (CNCWinScreenMenuClass);
 	}
+#endif // OPENW3D_GAMESPY; Begin_Intermission() only runs from a multiplayer win event (winevent.cpp).
 	return ;
 }
 
@@ -2106,6 +2112,7 @@ void cGameData::On_Game_Begin(void)
 		}
 	}
 
+#ifdef OPENW3D_GAMESPY
 	GameModeClass* gameMode = GameModeManager::Find("WOL");
 
 	if (gameMode && gameMode->Is_Active()) {
@@ -2113,6 +2120,7 @@ void cGameData::On_Game_Begin(void)
 		WWASSERT(wolGame != nullptr);
 		wolGame->Start_Game(this);
 	}
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 }
 
 //-----------------------------------------------------------------------------
@@ -2120,12 +2128,14 @@ void cGameData::On_Game_End(void)
 {
    WWDEBUG_SAY(("cGameData::On_Game_End\n"));
 
+#ifdef OPENW3D_GAMESPY
 	GameModeClass* gameMode = GameModeManager::Find("WOL");
 
 	if (gameMode && gameMode->Is_Active()) {
 		WolGameModeClass* wolGame = reinterpret_cast<WolGameModeClass*>(gameMode);
 		wolGame->End_Game();
 	}
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 }
 
 //-----------------------------------------------------------------------------

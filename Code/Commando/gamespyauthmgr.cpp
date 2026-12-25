@@ -57,6 +57,9 @@ cGameSpyAuthMgr::Think
 	void
 )
 {
+#ifndef OPENW3D_GAMESPY
+	// Only called when a real GameSpy game is active (never, in this build).
+#else
 	WWASSERT(cNetwork::I_Am_Server());
 	WWASSERT(cGameSpyAdmin::Is_Gamespy_Game());
 
@@ -176,6 +179,7 @@ cGameSpyAuthMgr::Think
 				DIE;
 		}
 	}
+#endif // OPENW3D_GAMESPY
 }
 
 //-----------------------------------------------------------------------------

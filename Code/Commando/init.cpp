@@ -454,6 +454,10 @@ static bool Verify_Log_Directory(const StringClass& folder)
 	return cPathUtil::EnsureDirectoryExists(folder.Peek_Buffer());
 }
 
+// Copies crash/debug logs to Westwood's own internal network share (a hardcoded UNC path,
+// already disabled by default via VALUE_NAME_DISABLE_LOG_COPYING) - Windows-only, and not
+// reachable for anyone outside Westwood's old network even on Windows.
+#ifdef _WIN32
 static bool Create_Log_File_Name(const StringClass& folder, StringClass& filename,bool use_numbering)
 {
 	StringClass original(filename);
@@ -554,6 +558,12 @@ void Copy_Logs(unsigned version)
 		Sleep(100);
 	}
 }
+#else
+void Copy_Logs(unsigned)
+{
+	// Disabled by default on Windows too (VALUE_NAME_DISABLE_LOG_COPYING); see comment above.
+}
+#endif // _WIN32
 
 void Application_Exception_Callback(void)
 {
@@ -824,13 +834,19 @@ bool Game_Init(void)
 		WW3D::Enable_Static_Sort_Lists (true);
 	}
 	if (AutoRestart.Get_Restart_Flag() || ServerSettingsClass::Is_Command_Line_Mode() || ConsoleBox.Is_Exclusive()) {
+#ifdef _WIN32
 		if (!ConsoleBox.Is_Exclusive()) {
 			::ShowWindow( MainWindow, SW_MINIMIZE );	// minimize if we are starting automatically.
 		}
+#endif
 		ConsoleBox.Init();
 	} else {
+#ifdef _WIN32
 		// Capture/test runs must not take focus (or the mouse) from the user's desktop.
 		::ShowWindow( MainWindow, RenderCaptureClass::Is_Enabled() ? SW_SHOWNOACTIVATE : SW_SHOW );	// show the (initially hidden) window
+#endif
+		// Window show/minimize is a real Win32 call; there is no separate window to manage yet
+		// on this platform (no SDL3 window wiring until M3/M4, see CLAUDE.md).
 	}
 
 	// Clear screen
@@ -943,7 +959,9 @@ bool Game_Init(void)
 	// This order is also draw and think order
 	GameModeManager::Add( new CombatGameModeClass );
 	GameModeManager::Add( new LanGameModeClass );
+#ifdef OPENW3D_GAMESPY
 	GameModeManager::Add( new WolGameModeClass );
+#endif // OPENW3D_GAMESPY; WOL matchmaking is milestone M7.
 	GameModeManager::Add( new OverlayGameModeClass );
 	GameModeManager::Add( new MenuGameModeClass2 );		// Putting menu after overlay so we see the text
 	GameModeManager::Add( new MovieGameModeClass );

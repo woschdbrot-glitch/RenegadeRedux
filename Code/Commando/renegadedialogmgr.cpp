@@ -117,10 +117,17 @@ DialogFactoryBaseClass *FactoryArray[FACTORY_COUNT] =
 	nullptr,//new DialogFactoryClass<MPGameMenuClass>,
 	new DialogFactoryClass<MPJoinMenuClass>,
 	nullptr,//new DialogFactoryClass<MPServerStartMenuClass>,
+#ifdef OPENW3D_GAMESPY
 	new DialogFactoryClass<MultiplayOptionsMenuClass>,
 	nullptr,
 	new DialogFactoryClass<MPWolMainMenuClass>,
 	new DialogFactoryClass<MPLanGameListMenuClass>,
+#else
+	nullptr,	//MultiplayOptionsMenuClass; multiplayer is milestone M7.
+	nullptr,
+	nullptr,	//MPWolMainMenuClass
+	nullptr,	//MPLanGameListMenuClass
+#endif
 	nullptr,	//IDC_MENU_MP_LAN_JOIN_BUTTON
 	nullptr,	//IDC_MENU_MP_LAN_START_BUTTON
 };
@@ -272,6 +279,7 @@ RenegadeDialogMgrClass::Goto_Location (LOCATION location)
 			START_DIALOG (SplashOutroMenuDialogClass);
 			break;
 
+#ifdef OPENW3D_GAMESPY
 		case LOC_INTERNET_MAIN:
 			MPWolMainMenuClass::Display ();
 			break;
@@ -283,6 +291,7 @@ RenegadeDialogMgrClass::Goto_Location (LOCATION location)
 		case LOC_LAN_MAIN:
 			MPLanGameListMenuClass::Display ();
 			break;
+#endif // OPENW3D_GAMESPY; multiplayer menus are milestone M7.
 
 		case LOC_ENCYCLOPEDIA:
 			EVAEncyclopediaMenuClass::Display ();
@@ -404,7 +413,9 @@ Default_On_Command (DialogBaseClass *dialog, int ctrl_id, int /* mesage_id */, u
 			break;
 
 		case IDC_MP_SHORTCUT_ACCOUNT:
+#ifdef OPENW3D_GAMESPY
 			DlgWOLSettings::DoDialog();
+#endif // OPENW3D_GAMESPY; WOL account settings are milestone M7.
 			break;
 
 		#ifdef QUICKMATCH_OPTIONS
@@ -418,23 +429,33 @@ Default_On_Command (DialogBaseClass *dialog, int ctrl_id, int /* mesage_id */, u
 			break;
 
 		case IDC_MP_SHORTCUT_BUDDIES:
+#ifdef OPENW3D_GAMESPY
 			MPWolBuddiesMenuClass::Display();
+#endif // OPENW3D_GAMESPY; WOL buddy list is milestone M7.
 			break;
 
 		case IDC_MP_SHORTCUT_PAGE_BUDDY:
+#ifdef OPENW3D_GAMESPY
 			START_DIALOG (MPWolPageBuddyPopupClass);
+#endif // OPENW3D_GAMESPY; WOL buddy list is milestone M7.
 			break;
 
 		case IDC_MP_SHORTCUT_CHAT:
+#ifdef OPENW3D_GAMESPY
 			MPWolChatMenuClass::DoDialog();
+#endif // OPENW3D_GAMESPY; WOL chat is milestone M7.
 			break;
 
 		case IDC_MP_SHORTCUT_GAMELIST:
+#ifdef OPENW3D_GAMESPY
 			MPWolGameListMenuClass::DoDialog();
+#endif // OPENW3D_GAMESPY; WOL game list is milestone M7.
 			break;
 
 		case IDC_MP_SHORTCUT_INTERNET_OPTIONS:
+#ifdef OPENW3D_GAMESPY
 			START_DIALOG (MultiplayOptionsMenuClass);
+#endif // OPENW3D_GAMESPY; multiplayer options are milestone M7.
 			break;
 
 		case IDC_QUIT:
@@ -471,6 +492,7 @@ Default_On_Command (DialogBaseClass *dialog, int ctrl_id, int /* mesage_id */, u
 // into the buffer, not including the nullptr terminating character, or
 // zero if the string resource does not exist.
 //
+#ifdef _WIN32
 int MyLoadStringW (unsigned str_id, unichar_t *buffer, int buffer_len)
 {
 	//
@@ -515,3 +537,12 @@ int MyLoadStringW (unsigned str_id, unichar_t *buffer, int buffer_len)
 	//
 	return length;
 }
+#else
+// Unused on every platform already (nothing in the codebase calls it; text comes from the
+// TranslateDB system instead) and this .rc STRINGTABLE lookup is Windows-resource-specific.
+int MyLoadStringW (unsigned, unichar_t *buffer, int)
+{
+	buffer[0] = '\0';
+	return 0;
+}
+#endif // _WIN32

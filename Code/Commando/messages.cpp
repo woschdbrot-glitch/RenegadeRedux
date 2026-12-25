@@ -1120,7 +1120,9 @@ void cNetwork::Intermission_Over_Processing(void)
 	//
 	//	Terminate the win screen dialog
 	//
+#ifdef OPENW3D_GAMESPY
 	CNCWinScreenMenuClass::Close_Dialog ();
+#endif // OPENW3D_GAMESPY; the win screen only shows for multiplayer (milestone M7).
 
    //
    // Destroy any commando's, let them be recreated afresh
@@ -1157,6 +1159,7 @@ void cNetwork::Intermission_Over_Processing(void)
 		if (The_Game () != nullptr && The_Game ()->Is_Map_Cycle_Over () == false) {
 			extern bool g_b_core_restart;
 			g_b_core_restart = true;
+#ifdef OPENW3D_GAMESPY
 			GameModeClass *game_mode = GameModeManager::Find("WOL");
 			if (game_mode && game_mode->Is_Active()) {
 				WolGameModeClass* wol_game = (WolGameModeClass*) game_mode;
@@ -1164,6 +1167,7 @@ void cNetwork::Intermission_Over_Processing(void)
 					g_b_core_restart = false;
 				}
 			}
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 		} else {
 			GameInitMgrClass::Set_Needs_Game_Exit (true);
 		}
@@ -1261,7 +1265,9 @@ bool cNetwork::Client_Think(void)
 		//
 		//	Terminate the win screen dialog
 		//
+#ifdef OPENW3D_GAMESPY
 		CNCWinScreenMenuClass::Close_Dialog ();
+#endif // OPENW3D_GAMESPY; the win screen only shows for multiplayer (milestone M7).
 
 		//
 		// See if we have the next map in the cycle.
@@ -1299,12 +1305,14 @@ bool cNetwork::Client_Think(void)
 	// Pop up the team change dialog if it is appropriate and we have not already
 	// done so.
 	//
+#ifdef OPENW3D_GAMESPY
 	if (!HaveDoneTeamChangeDialog && cChangeTeamEvent::Is_Change_Team_Possible()
 			&& DlgMsgBox::Get_Current_Count() == 0) {
 
 		HaveDoneTeamChangeDialog = true;
 		DlgMPTeamSelect::DoDialog(*The_Game());
 	}
+#endif // OPENW3D_GAMESPY; team changing is multiplayer-only (milestone M7).
 
 	//
 	// Pop up the MOTD dialog if appropriate.
@@ -1549,7 +1557,9 @@ void cNetwork::Cleanup_After_Client(int client_id)
 
 	NetworkObjectMgrClass::Restore_Dirty_Bits(client_id);
 
+#ifdef OPENW3D_GAMESPY
 	CCDKeyAuth::DisconnectUser(client_id);
+#endif // OPENW3D_GAMESPY; CD-key auth only runs for GameSpy-authenticated matches.
 }
 
 //-----------------------------------------------------------------------------

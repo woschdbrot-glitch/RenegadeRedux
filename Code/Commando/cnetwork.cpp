@@ -36,7 +36,9 @@
 
 #include "cnetwork.h"
 
+#ifdef _WIN32
 #include <shellapi.h>
+#endif
 #include <stdio.h>
 #include <limits>
 
@@ -68,7 +70,9 @@
 #include "sbbomanager.h"
 #include "clientgoodbyeevent.h"
 //#include "helptext.h"
+#ifdef OPENW3D_GAMESPY
 #include	"natter.h"
+#endif
 #include	"vistable.h"
 #include "gameinitmgr.h"
 #include "DlgMessageBox.h"
@@ -309,7 +313,9 @@ void cNetwork::Accept_Handler(void)
    if (!I_Am_Server()) {
       if (GameModeManager::Find("LAN")->Is_Active()) {
          PLC->Accept_Actions();
-      } else {
+      }
+#ifdef OPENW3D_GAMESPY
+	  else {
 			 GameModeClass* gameMode = GameModeManager::Find("WOL");
 
 			 if (gameMode && gameMode->Is_Active()) {
@@ -318,6 +324,7 @@ void cNetwork::Accept_Handler(void)
 				 wolGame->Accept_Actions();
 			 }
       }
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
    }
 
 #endif // !FREEDEDICATEDSERVER
@@ -346,7 +353,9 @@ void cNetwork::Refusal_Handler([[maybe_unused]] REFUSAL_CODE refusal_code)
 
    if (GameModeManager::Find("LAN")->Is_Active()) {
       PLC->Refusal_Actions();
-   } else {
+   }
+#ifdef OPENW3D_GAMESPY
+   else {
 		 GameModeClass* gameMode = GameModeManager::Find("WOL");
 
 		 if (gameMode && gameMode->Is_Active()) {
@@ -355,6 +364,7 @@ void cNetwork::Refusal_Handler([[maybe_unused]] REFUSAL_CODE refusal_code)
 			 wolGame->Refusal_Actions();
 		 }
    }
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 
    //
    // The server refused our connection request! At this stage this
@@ -370,6 +380,7 @@ void cNetwork::Refusal_Handler([[maybe_unused]] REFUSAL_CODE refusal_code)
 
 	const unsigned int refusalMsg = _refusalStrings[refusal_code - 1];
 
+#ifdef OPENW3D_GAMESPY
 	if (cGameSpyAdmin::Is_Gamespy_Game()) {
 		if (refusal_code == REFUSAL_VERSION_MISMATCH) {
 			WideStringClass tval;
@@ -379,7 +390,9 @@ void cNetwork::Refusal_Handler([[maybe_unused]] REFUSAL_CODE refusal_code)
 		} else {
 			DlgMPConnectionRefused::DoDialog(TRANSLATE(refusalMsg), false);
 		}
-	} else {
+	} else
+#endif // OPENW3D_GAMESPY; Is_Gamespy_Game() is always false here.
+	{
 		DlgMsgBox::DoDialog(TRANSLATE (IDS_MENU_SERVER_MESSAGE_TITLE), TRANSLATE(refusalMsg));
 	}
 
@@ -1101,7 +1114,8 @@ const char * cNetwork::Get_Client_Enumeration_String(void)
    strcpy(ClientEnumerationString, "");
    for (int rhost_id = PServerConnection->Get_Min_RHost(); rhost_id <= PServerConnection->Get_Max_RHost(); rhost_id++) {
 		if (Get_Server_Rhost(rhost_id) != nullptr) {
-         strcat(ClientEnumerationString, itoa(rhost_id, temp_str, 12));
+         snprintf(temp_str, sizeof(temp_str), "%d", rhost_id);
+         strcat(ClientEnumerationString, temp_str);
          strcat(ClientEnumerationString, " ");
       }
 
@@ -1393,10 +1407,15 @@ void cNetwork::Shell_Command(const char * command)
 {
 	WWASSERT(command != nullptr);
 
+#ifdef _WIN32
 	HINSTANCE hinst = ShellExecuteA(nullptr, nullptr, command, nullptr, "", SW_SHOW);
 	if ((uintptr_t) hinst <= 32) {
       WWDEBUG_SAY(("Error: ShellExecute failed.\n"));
 	}
+#else
+	// Opening an external URL/program isn't available here yet.
+	WWDEBUG_SAY(("Shell_Command not supported on this platform: %s\n", command));
+#endif
 }
 
 //-----------------------------------------------------------------------------

@@ -166,10 +166,12 @@ void NetTest::Start(const char *map_name)
 	char ip[64] = {};
 	int port = 0;
 	if (sscanf(spec, "join %63[0-9.]:%d", ip, &port) == 2) {		// as cGameSpyAdmin::Connect_To_Game_Server
+#ifdef OPENW3D_GAMESPY
 		PTheGameData->Set_Ip_Address(::inet_addr(ip));
 		PTheGameData->Set_Port(port);
 		cNetwork::Init_Client();
 		DlgMPConnect::DoDialog(-1, 0);
+#endif // OPENW3D_GAMESPY; OPENW3D_NET_TEST="join ..." needs the connect dialog (milestone M7).
 		return;
 	}
 	// As MPLanHostOptionsMenuClass::Start_Game.

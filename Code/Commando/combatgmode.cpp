@@ -109,7 +109,9 @@
 #include "specialbuilds.h"
 #include <wwlib/realcrc.h>
 #include "demosupport.h"
+#ifdef OPENW3D_GAMESPY
 #include "natter.h"
+#endif
 #include "gamespyadmin.h"
 #include "dialogtests.h"
 #include "dialogmgr.h"
@@ -260,6 +262,7 @@ void	CombatGameModeClass::Combat_Keyboard( void )
 	//
 	// Display the server info screen
 	//
+#ifdef OPENW3D_GAMESPY
 	if (!IS_MISSION && Input::Get_State( INPUT_FUNCTION_SERVER_INFO_TOGGLE )) {
 		START_DIALOG (CNCServerInfoDialogClass);
 	}
@@ -297,6 +300,7 @@ void	CombatGameModeClass::Combat_Keyboard( void )
 			}
 		}
 	}
+#endif // OPENW3D_GAMESPY; these server-info/team-info/radio-command screens are multiplayer-only (!IS_MISSION).
 
 	if (!IS_MISSION && Input::Get_State( INPUT_FUNCTION_EVA_MISSION_OBJECTIVES_TOGGLE )) {
 		//MultiHUDClass::Toggle_Verbose_Lists();
@@ -319,6 +323,7 @@ void	CombatGameModeClass::Combat_Keyboard( void )
 	}
 #endif
 
+#ifdef OPENW3D_GAMESPY
 	if (	(The_Game() != nullptr &&
 		    (Input::Get_State(INPUT_FUNCTION_BEGIN_PUBLIC_MESSAGE) ||
 		     (Input::Get_State(INPUT_FUNCTION_BEGIN_TEAM_MESSAGE) && cNetwork::I_Am_Client()))) &&
@@ -339,6 +344,7 @@ void	CombatGameModeClass::Combat_Keyboard( void )
 		p_dialog->Start_Dialog();
 		REF_PTR_RELEASE (p_dialog);
 	}
+#endif // OPENW3D_GAMESPY; the in-game chat popup is multiplayer-only (!IS_MISSION).
 
 	if ( Input::Get_State( INPUT_FUNCTION_QUICKSAVE )) {
 		// Only for singeplay
@@ -1172,7 +1178,13 @@ void CombatGameModeClass::Core_Restart(void)
 				//
 				// Don't do this if the NAT thread is busy since it uses timers extensively.
 				//
+#ifdef OPENW3D_GAMESPY
 				if ((game_mode && game_mode->Is_Active()) || WOLNATInterface.Is_NAT_Thread_Busy() == false) {
+#else
+				// NAT traversal (natter.cpp) isn't built without GameSpy; this whole branch only
+				// runs for a dedicated server anyway, which this platform never is.
+				if (game_mode && game_mode->Is_Active()) {
+#endif
 					//
 					// Danger! Danger!
 					// This could cause code that uses time deltas to fail. Hopefully there isn't any code doing that right now.
@@ -1181,12 +1193,14 @@ void CombatGameModeClass::Core_Restart(void)
 					TimeManager::Reset();
 					GenericDataSafeClass::Reset_Timers();
 
+#ifdef OPENW3D_GAMESPY
 					game_mode = GameModeManager::Find("WOL");
 
 					if (game_mode && game_mode->Is_Active()) {
 						WolGameModeClass* wol_game = reinterpret_cast<WolGameModeClass*>(game_mode);
 						wol_game->System_Timer_Reset();
 					}
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 				}
 			}
 		}

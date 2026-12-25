@@ -156,12 +156,14 @@ CNCPurchaseMainMenuClass::On_Init_Dialog (void)
 	//
 	//	Insert the chat module dialog into the bottom portion of our window
 	//
+#ifdef OPENW3D_GAMESPY
 	ChatModule = new MPChatChildDialogClass;
 	ChatModule->Set_Default_Type (TEXT_MESSAGE_TEAM);
 	ChatModule->Start_Dialog ();
 	Add_Child_Dialog (ChatModule);
 	ChatModule->Set_Rect (chat_rect);
 	ChatModule->Set_End_Dialog_On_Send (false);
+#endif // OPENW3D_GAMESPY; multiplayer team chat is milestone M7.
 
 	//
 	//	Force the hot-key colors to be white

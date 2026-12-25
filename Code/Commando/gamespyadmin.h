@@ -59,6 +59,8 @@ public:
 	static bool					Is_Nickname_Collision(WideStringClass & nickname);
 	static void					Set_Password_Attempt(WideStringClass & password)	{PasswordAttempt = password;}
 	static WideStringClass & Get_Password_Attempt(void)								{return PasswordAttempt;}
+	static void					Set_Player_Nickname(WideStringClass & nickname)	{PlayerNickname = nickname;}
+	static WideStringClass & Get_Player_Nickname(void)								{return PlayerNickname;}
 
 private:
 	void						HandleNotification(DlgWOLWaitEvent& event) override;
@@ -73,6 +75,7 @@ private:
 	static unsigned				GameHostIp;
 	static uint16_t				GameHostPort;
 	static WideStringClass	PasswordAttempt;
+	static WideStringClass	PlayerNickname;
 };
 
 //-----------------------------------------------------------------------------

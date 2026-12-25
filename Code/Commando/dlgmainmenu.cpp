@@ -259,8 +259,11 @@ MainMenuDialogClass::Get_Transition_In (DialogBaseClass *prev_dlg)
 	//	We only want to transition between menu dialogs
 	//
 	if (prev_dlg == nullptr ||
-			(prev_dlg != QuitVerificationDialogClass::Get_Instance () &&
-			 prev_dlg != DlgWOLWait::Get_Instance ()))
+			(prev_dlg != QuitVerificationDialogClass::Get_Instance ()
+#ifdef OPENW3D_GAMESPY
+			 && prev_dlg != DlgWOLWait::Get_Instance ()
+#endif // OPENW3D_GAMESPY; DlgWOLWait is never instantiated without GameSpy.
+			))
 	{
 		transition = new MainMenuTransitionClass;
 		transition->Set_Model (TitleTransModel);

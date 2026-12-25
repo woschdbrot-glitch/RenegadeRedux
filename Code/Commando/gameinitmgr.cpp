@@ -66,7 +66,9 @@
 #include "bioevent.h"
 #include "devoptions.h"
 #include "svrgoodbyeevent.h"
+#ifdef OPENW3D_GAMESPY
 #include	"natter.h"
+#endif
 #include "apppacketstats.h"
 #include "packetmgr.h"
 #include "AutoStart.h"
@@ -382,6 +384,7 @@ GameInitMgrClass::End_Game (void)
 	}
 
 	// Leave the WWOnline game.
+#ifdef OPENW3D_GAMESPY
 	GameModeClass* gameMode = GameModeManager::Find("WOL");
 
 	if (gameMode && gameMode->Is_Active()) {
@@ -389,6 +392,7 @@ GameInitMgrClass::End_Game (void)
 		WWASSERT(wolGame != nullptr);
 		wolGame->Leave_Game();
 	}
+#endif // OPENW3D_GAMESPY; WOL is never active without GameSpy.
 
 	if (cNetwork::I_Am_Server()) {
 
@@ -547,7 +551,12 @@ GameInitMgrClass::Start_Client_Server (void)
 	assert(GameModeManager::Find("WOL"));
 		if (GameModeManager::Find("WOL")->Is_Active()) {
 			if (PTheGameData != nullptr) {
+#ifdef OPENW3D_GAMESPY
 				const unsigned short wol_port = WOLNATInterface.Get_Port_As_Server();
+#else
+				// WOL is never active without GameSpy; kept compiling as dead code.
+				const unsigned short wol_port = 0;
+#endif
 				if (wol_port >= MIN_SERVER_PORT && wol_port <= MAX_SERVER_PORT) {
 					The_Game()->Set_Port(wol_port);
 			} else {
@@ -605,7 +614,12 @@ GameInitMgrClass::Start_Client_Server (void)
 
 		assert(GameModeManager::Find("WOL"));
 		if (GameModeManager::Find("WOL")->Is_Active()) {
+#ifdef OPENW3D_GAMESPY
 			const unsigned short wol_client_port = WOLNATInterface.Get_Port_As_Server_Client();
+#else
+			// WOL is never active without GameSpy; kept compiling as dead code.
+			const unsigned short wol_client_port = 0;
+#endif
 			if (wol_client_port >= MIN_SERVER_PORT && wol_client_port <= MAX_SERVER_PORT) {
 				cNetwork::Init_Client(wol_client_port);
 			} else {

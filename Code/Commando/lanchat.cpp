@@ -170,7 +170,9 @@ void cLanChat::Init_Lan_Protocol_And_Socket(void)
 //-----------------------------------------------------------------------------
 void cLanChat::Accept_Actions(void)
 {
+#ifdef OPENW3D_GAMESPY
 	DlgMPConnect::DoDialog(cNetInterface::Get_Side_Preference(), 0);
+#endif // OPENW3D_GAMESPY; LAN multiplayer is milestone M7.
 }
 
 //-----------------------------------------------------------------------------
