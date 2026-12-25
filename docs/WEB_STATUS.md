@@ -15,9 +15,79 @@ fehlerfrei, startet im Browser und läuft bis exakt zum ersten Dateizugriff
 Chrome/Edge bestätigt (gleiches "Invalid working folder"-Popup wie beim
 nativen Build ohne Spieldaten).
 
-**M2 (Dateien) – freigegeben am 2026-12-25, in Arbeit.** Ziel: Ordnerauswahl im
-Browser, Kopie in OPFS, Zugriff aus einem Worker; Abnahme ist, dass die Engine
-die MIX-Archive des Inhabers liest und ein Level ohne Bild lädt.
+**M2 (Dateien) – freigegeben am 2026-12-25, in Arbeit, pausiert.** Ziel:
+Ordnerauswahl im Browser, Kopie in OPFS, Zugriff aus einem Worker; Abnahme ist,
+dass die Engine die MIX-Archive des Inhabers liest und ein Level ohne Bild
+lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
+
+### M2: Fortschritt (2026-12-25)
+
+**Neu:** `Code/Commando/web/shell.html` – eigene Startseite für den Web-Build
+(ersetzt Emscriptens generische Vorlage, über `--shell-file` eingebunden,
+erzeugt jetzt `renegade.html` statt nur `.js`/`.wasm`). Ablauf: Knopf "Ordner
+auswählen" → Inhaber wählt seinen Renegade-Datenordner im Browser (File System
+Access API) → die vier für diesen Test nötigen Dateien (`Always.dat`,
+`Always.dbs`, `Always2.dat`, `M01.mix` – absichtlich nicht die ganze 1,3-GB-
+Installation, siehe unten) werden in den privaten Browser-Speicher (OPFS)
+kopiert und danach in die Engine geladen; bei einem erneuten Aufruf prüft die
+Seite zuerst, ob die Daten schon in OPFS liegen, und überspringt dann die
+Ordnerauswahl.
+
+**Automatisiert getestet** (Playwright/Chromium, die Ordnerauswahl kann ein
+Testskript nicht wirklich bedienen – deshalb wird `showDirectoryPicker` darin
+durch eine Testversion ersetzt, die lokal gespiegelte Dateien aus der
+Steam-Installation liefert; der Kopiervorgang in OPFS und in die Engine läuft
+unverändert über den echten Code):
+
+1. Ordnerauswahl, Kopie nach OPFS, Laden in die Engine – funktioniert, auch
+   mit den echten, großen Dateien (Always.dat allein ist 558 MB).
+2. Zwei echte Fehler dabei gefunden und behoben:
+   - Die eigene "ist der Datenordner richtig"-Prüfung aus M1 suchte nach
+     `data/always.dat` (klein geschrieben) – der echte Ordner heißt aber
+     `Data` (großes D). Jetzt behoben: Die Prüfung schaut (wie der Rest der
+     Engine es für Dateinamen auch tut) ohne Rücksicht auf Groß-/
+     Kleinschreibung nach.
+   - Die Fenstererzeugung (`Create_Main_Window` in `WINMAIN.CPP`) verlangte
+     einen echten Windows-Fenster-Handle (HWND) von SDL3, den es unter
+     Emscripten nicht gibt – das SDL-Fenster wurde zwar erzeugt, aber die
+     Funktion brach danach sofort und ohne sichtbare Meldung ab, bevor
+     irgendetwas anderes passierte. Jetzt behoben: Unter Emscripten wird das
+     SDL-Fenster selbst als Platzhalter-Handle benutzt; die echte
+     Maus-Sperre (Pointer Lock) wird dort nicht versucht, das ist ohnehin erst
+     Teil von M4.
+3. Nach diesen zwei Korrekturen läuft die Engine erkennbar viel weiter:
+   Sprachdateien werden geladen (11654 Texte Englisch, Deutsch, Französisch,
+   Spanisch), die Verzeichnisse `Data/save` und `Data/config` werden richtig
+   angelegt, Vorschaubilder (`Always.thu`) werden erzeugt, und ein fehlendes
+   Intro-Video wird korrekt als "nicht gefunden, übersprungen" erkannt (die
+   Filme waren absichtlich nicht Teil dieses Tests).
+4. **Jetzt anstehender, noch offener Fehler:** Direkt danach stürzt das
+   Programm ab ("memory access out of bounds"), beim Versuch, Text für das
+   Hauptmenü darzustellen (`FontCharsClass::Get_Char_Data`, über
+   `Render2DSentenceClass`/`MenuEntryCtrlClass` bis zu
+   `MainMenuDialogClass::Display`). Das hängt mit der Platzhalter-Textdarstellung
+   zusammen, die in einer früheren Sitzung für M1 eingebaut wurde (es gibt
+   noch keine echte Schriftdarstellung – das kommt erst mit M3). Die genaue
+   Ursache in `Get_Char_Data`/`Store_Null_Char` (`Code/ww3d2/render2dsentence.cpp`)
+   war der nächste Schritt, als die Sitzung hier pausiert wurde.
+
+**Zum Debuggen eingebaut, noch im Code:** `--emit-symbol-map` im Web-Link
+(erzeugt `renegade.html.symbols`, übersetzt die kryptischen
+"wasm-function[NNN]"-Stellen in echte Funktionsnamen). Harmlos, kann vorerst
+bleiben, für die endgültige Veröffentlichung aber irrelevant/entfernbar.
+
+**Noch nicht angefasst:** Der Zugriff aus einem Worker (Architektur-Tabelle in
+`CLAUDE.md`) – dieser erste Durchlauf läuft komplett im Hauptfenster-Thread,
+was für diesen einmaligen Dateizugriff unkritisch ist, aber für M4 (Hauptschleife
+darf den Browser nicht blockieren) noch entschieden werden muss.
+
+**Speicherbudget, erste echte Messung:** Die vier für diesen Test geladenen
+Dateien zusammen sind rund 598 MB; mit Reserve ist `-sMAXIMUM_MEMORY=2048MB`
+gesetzt. Die komplette Installation ohne Filme ist rund 950 MB, mit Filmen
+1,3 GB – weit mehr, als man für eine einzelne Mission braucht. Für später
+wichtig: die Engine muss wohl nicht die ganze Installation auf einmal im
+Speicher halten, sondern immer nur das, was die aktuelle Mission braucht
+(genau wie unter Windows auch).
 
 ### Commando linkt jetzt für Emscripten (2026-12-25)
 

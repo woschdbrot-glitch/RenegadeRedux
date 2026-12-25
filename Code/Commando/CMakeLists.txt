@@ -573,6 +573,24 @@ if(W3D_CLIENT) # Full game client
         gitinfo
     )
 
+    if(EMSCRIPTEN)
+        # M2: a custom shell page (folder picker, copy into OPFS, populate the engine's
+        # filesystem before main() runs) instead of Emscripten's generic default one.
+        set_target_properties(renegade PROPERTIES SUFFIX ".html")
+        target_link_options(renegade PRIVATE
+            "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html"
+            "-sEXPORTED_RUNTIME_METHODS=FS,callMain"
+            "-sALLOW_MEMORY_GROWTH=1"
+            # Generous but still well under wasm32's 4 GB ceiling (see CLAUDE.md); M2's data
+            # set (Always.dat/.dbs/Always2.dat/one mission mix) measures around 630 MB.
+            "-sMAXIMUM_MEMORY=2048MB"
+            "--emit-symbol-map"
+        )
+        # Ninja doesn't know shell.html is a link input just from the flag above; without
+        # this, editing the shell alone would need a manual rebuild to take effect.
+        set_property(TARGET renegade APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
+    endif()
+
     embed_resources(renegade
         SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/renegade_resources.cpp"
         RESOURCES

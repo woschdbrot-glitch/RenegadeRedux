@@ -1,0 +1,193 @@
+<!--
+	Command & Conquer Renegade(tm)
+	Copyright 2026 OpenW3D Contributors.
+
+	This program is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 3 of the License, or
+	(at your option) any later version.
+
+	This program is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+-->
+<!--
+	Browser shell for the web port (milestone M2: folder picker, copy into OPFS, populate the
+	engine's virtual filesystem before main() runs). No game graphics yet (M1's null backend);
+	this page only gets the engine started and its data files in place.
+
+	Never commit or upload real game data: this page only ever touches files the visitor picks
+	in their own browser, copied into that browser's own OPFS (origin-private, never sent
+	anywhere). See CLAUDE.md, "Rechtliche Grenzen".
+-->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Renegade Web (M2 Test)</title>
+<style>
+	body { font-family: sans-serif; background: #111; color: #ddd; padding: 2em; }
+	#picker { font-size: 1.1em; padding: 0.6em 1.2em; }
+	#status { white-space: pre-wrap; font-family: monospace; font-size: 0.85em; margin-top: 1em; }
+	.error { color: #f66; }
+</style>
+</head>
+<body>
+<p>M2-Test: Ordner mit der eigenen Renegade-Installation auswählen, Daten werden
+in den privaten Browser-Speicher (OPFS) kopiert, danach versucht die Engine ein
+Level zu laden (noch ohne Bild).</p>
+<button id="picker" style="display:none">Ordner auswählen&hellip;</button>
+<pre id="status">Lädt&hellip;</pre>
+
+<script>
+"use strict";
+
+// The exact files the web build needs for this milestone's test: the shared asset archives
+// plus one mission. Not the whole 1.3 GB install - see docs/WEB_STATUS.md for why.
+const NEEDED_FILES = ["Always.dat", "Always.dbs", "Always2.dat", "M01.mix"];
+
+const statusEl = document.getElementById("status");
+const pickerButton = document.getElementById("picker");
+
+function logLine(text) {
+	statusEl.textContent += text + "\n";
+	statusEl.scrollTop = statusEl.scrollHeight;
+}
+
+function logError(text) {
+	const span = document.createElement("span");
+	span.className = "error";
+	span.textContent = text + "\n";
+	statusEl.appendChild(span);
+}
+
+async function getOpfsDataDir(create) {
+	const root = await navigator.storage.getDirectory();
+	return root.getDirectoryHandle("Data", { create: !!create });
+}
+
+// Case-insensitive lookup, since different installs spell these differently (see init.cpp's
+// own case-insensitive mix-file scan, which this mirrors).
+async function findEntryCaseInsensitive(dirHandle, wantedName) {
+	for await (const [name, handle] of dirHandle.entries()) {
+		if (name.toLowerCase() === wantedName.toLowerCase()) {
+			return handle;
+		}
+	}
+	return null;
+}
+
+async function opfsHasAllFiles() {
+	let dataDir;
+	try {
+		dataDir = await getOpfsDataDir(false);
+	} catch (e) {
+		return false;
+	}
+	for (const name of NEEDED_FILES) {
+		if (!(await findEntryCaseInsensitive(dataDir, name))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// Streams straight from the picked source file into its OPFS copy, so the browser doesn't need
+// to hold the whole (possibly 500+ MB) file in memory at once.
+async function copyFileToOpfs(sourceFileHandle, opfsDataDir, name) {
+	const existing = await findEntryCaseInsensitive(opfsDataDir, name);
+	if (existing) {
+		const file = await existing.getFile();
+		const sourceFile = await sourceFileHandle.getFile();
+		if (file.size === sourceFile.size) {
+			logLine(name + ": schon im Browser-Speicher, übersprungen.");
+			return;
+		}
+	}
+	logLine(name + ": kopiere in den Browser-Speicher...");
+	const sourceFile = await sourceFileHandle.getFile();
+	const destHandle = await opfsDataDir.getFileHandle(name, { create: true });
+	const writable = await destHandle.createWritable();
+	await sourceFile.stream().pipeTo(writable);
+}
+
+async function pickFolderAndCopyToOpfs() {
+	const sourceDir = await window.showDirectoryPicker({ id: "renegade-data", mode: "read" });
+	const sourceDataDir = (await findEntryCaseInsensitive(sourceDir, "Data")) || sourceDir;
+	const opfsDataDir = await getOpfsDataDir(true);
+	for (const name of NEEDED_FILES) {
+		const sourceFileHandle = await findEntryCaseInsensitive(sourceDataDir, name);
+		if (!sourceFileHandle) {
+			throw new Error("Datei nicht gefunden im gewählten Ordner: " + name);
+		}
+		await copyFileToOpfs(sourceFileHandle, opfsDataDir, name);
+	}
+}
+
+// Reads each needed file out of OPFS and into the engine's own virtual filesystem (MEMFS),
+// under Data/, exactly where init.cpp's Construct_Directory_Structure expects to find it.
+async function populateEngineFilesystem() {
+	const opfsDataDir = await getOpfsDataDir(false);
+	Module.FS.mkdirTree("Data");
+	for (const name of NEEDED_FILES) {
+		const handle = await findEntryCaseInsensitive(opfsDataDir, name);
+		const file = await handle.getFile();
+		logLine(name + ": lade in die Engine (" + (file.size / (1024 * 1024)).toFixed(1) + " MB)...");
+		const buffer = await file.arrayBuffer();
+		Module.FS.writeFile("Data/" + name, new Uint8Array(buffer));
+	}
+}
+
+async function startEngine() {
+	logLine("Starte Engine...");
+	await populateEngineFilesystem();
+	logLine("Dateien bereit, rufe main() auf.");
+	try {
+		Module.callMain([]);
+	} catch (e) {
+		logError("Fehler in der Engine: " + e.message + "\n" + (e.stack || ""));
+	}
+}
+
+async function main() {
+	if (!window.showDirectoryPicker) {
+		logError("Dieser Browser unterstützt die Ordnerauswahl (File System Access API) nicht.");
+		logError("Bitte aktuelles Chrome oder Edge verwenden (siehe CLAUDE.md, Zielbrowser).");
+		return;
+	}
+
+	if (await opfsHasAllFiles()) {
+		logLine("Spieldaten schon im Browser-Speicher gefunden.");
+		await startEngine();
+		return;
+	}
+
+	logLine("Noch keine Spieldaten im Browser-Speicher. Bitte den Renegade-Datenordner wählen.");
+	pickerButton.style.display = "inline-block";
+	pickerButton.onclick = async () => {
+		pickerButton.disabled = true;
+		try {
+			await pickFolderAndCopyToOpfs();
+			pickerButton.style.display = "none";
+			await startEngine();
+		} catch (e) {
+			logError("Fehler: " + e.message + "\n" + (e.stack || ""));
+			pickerButton.disabled = false;
+		}
+	};
+}
+
+var Module = {
+	noInitialRun: true,
+	print: logLine,
+	printErr: logLine,
+	onRuntimeInitialized: main,
+};
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

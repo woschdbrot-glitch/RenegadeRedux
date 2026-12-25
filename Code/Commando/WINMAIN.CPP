@@ -440,7 +440,22 @@ int Start_Application(void)
 			return 0;
 		}
 #else
-		if (!std::filesystem::exists("data/always.dat")) {
+		// "Data" must be spelled with a capital D (see DATA_SUBDIRECTORY in init.cpp); the
+		// file inside it is matched case-insensitively, same as init.cpp's own mix-file
+		// scan, since installs differ on whether it's "always.dat" or "Always.dat".
+		bool found_always_dat = false;
+		std::error_code dir_error;
+		for (const auto &entry : std::filesystem::directory_iterator("Data", dir_error)) {
+			if (!entry.is_regular_file()) {
+				continue;
+			}
+			std::string name = entry.path().filename().string();
+			if (name.size() == 10 && _strnicmp(name.c_str(), "always.dat", 10) == 0) {
+				found_always_dat = true;
+				break;
+			}
+		}
+		if (dir_error || !found_always_dat) {
 			::Show_Message_Box(MESSAGEBOX_BUTTONS_OK | MESSAGEBOX_SEVERITY_ERROR, "Invalid working folder", "Set working folder and try again...");
 			return 0;
 		}
@@ -722,6 +737,7 @@ static BOOL Create_Main_Window(void)
 		return FALSE;
 	}
 
+#ifdef _WIN32
 	SDL_PropertiesID props = SDL_GetWindowProperties(window);
 	HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
 	if(!hwnd){
@@ -734,6 +750,14 @@ static BOOL Create_Main_Window(void)
 		fprintf(stderr, "%s", SDL_GetError());
 		return FALSE;
 	}
+#else
+	// No real Win32 HWND to fetch here; nothing on this platform needs one (every use is
+	// already guarded to _WIN32), so the SDL_Window itself stands in as the opaque handle.
+	MainWindow = reinterpret_cast<HWND>(window);
+
+	// Real mouse capture (pointer lock) needs a user gesture in a browser and isn't wired up
+	// yet - that's milestone M4 (see CLAUDE.md), not attempted here.
+#endif // _WIN32
 
 #else
 	WNDCLASSA    wc;
