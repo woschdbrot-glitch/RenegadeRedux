@@ -43,7 +43,9 @@
 #include "dialogmgr.h"
 #include "dialogbase.h"
 #include "stylemgr.h"
+#ifdef _WIN32
 #include <commctrl.h>
+#endif
 #include <algorithm>
 
 

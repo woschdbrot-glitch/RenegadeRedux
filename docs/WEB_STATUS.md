@@ -72,19 +72,24 @@ Bisher (noch nicht im Browser getestet):
   **Bestätigt durch echten Build:** 12 der 13 Module plus `scripts` (statisch) bauen
   und linken jetzt fehlerfrei zu `.a`-Dateien unter `build/web/Release/` – nur `wwui`
   bleibt wegen des IME-Fundes (nächster Punkt) noch offen.
-- **Neuer, GameSpy-ähnlicher Fund: die IME-Eingabehilfe (ostasiatische Texteingabe,
-  z. B. Chinesisch/Japanisch) in `Code/wwui` ist komplett an Windows gebunden**
-  (`IMECandidate.cpp/h`, `IMEManager.cpp/h`, `IMECandidateCtrl.cpp/h`, zusammen über
-  3500 Zeilen, rund 66 echte Windows-IME-Aufrufe) und wird nicht nur von ein paar
-  Dialog-Dateien benutzt, sondern direkt als Typ in `dialogmgr.h`, `editctrl.h` und
-  `wwuiinput.h`/`.cpp` eingebaut – also tief in der normalen Dialog-/Eingabe-Logik,
-  nicht sauber abtrennbar wie `BandTest`. Ein Fix braucht eine echte Ersatz-Hülle
-  (gleiche Klassen/Typen, aber ohne echte Windows-IME-Aufrufe), keine einfache
-  Ausschluss-Regel. Das ist analog zum GameSpy/WOL-Fund unten: **eigene, größere
-  Aufgabe für eine der nächsten Sitzungen, noch nicht begonnen.** Zwei kleinere,
-  echte Fehler in `dialogtext.cpp`/`imagectrl.cpp` daneben (alte Windows-
-  Stilkonstanten wie `WS_VISIBLE`, `SS_TYPEMASK` – hier nur als Zahlenwerte benutzt,
-  kein echter Windows-Dialog) sind bereits behoben.
+- **`wwui` (Dialoge/Menüs) jetzt ebenfalls gelöst – auch hier war IME (ostasiatische
+  Texteingabe) die Hürde**, war aber harmloser als zuerst befürchtet: Die drei
+  echten Windows-IME-Dateien (`IMECandidate.cpp`, `IMEManager.cpp`,
+  `IMECandidateCtrl.cpp`, zusammen über 3000 Zeilen reiner Windows-API-Code) werden
+  für den Web-Build einfach nicht mitgebaut; eine neue, drei Zeilen kurze Datei
+  `IMEManager_stub.cpp` sorgt dafür, dass "IME anfordern" ehrlich mit "nicht
+  verfügbar" beantwortet wird – genau das Verhalten, das der restliche Code ohnehin
+  schon für den Fall vorsieht, dass Windows selbst kein IME bereitstellt. Die
+  Klassen-*Typen* bleiben erhalten (sie werden von `dialogmgr.h`/`editctrl.h`
+  gebraucht), nur ihre Windows-Implementierung fehlt – kein Stub-Nachbau einer
+  ganzen Teilfunktion wie bei GameSpy nötig. Dazu kamen rund 50 weitere kleine
+  Windows-Stilkonstanten (Knopf-/Textfeld-/Bildlaufleisten-Flags, Tastencodes wie
+  `VK_RETURN`) und ein paar echte, aber folgenlose Windows-Funktionsaufrufe
+  (Tastatur-/Mausabfrage, Systemeinstellung) – auch hier: Wert erhalten (z. B. ein
+  plausibler Vorgabewert), nie eine Funktion stillschweigend weggelassen. Echte
+  Tastatur-/Mauseingabe kommt ohnehin erst in M4 über SDL3.
+  **Ergebnis: alle 13 Module plus `scripts` bauen jetzt vollständig für Emscripten
+  (0 Fehler, geprüft mit einem echten, kompletten Build).**
 - Das Hauptprogramm "Commando" (211 Dateien, wird zu `renegade.exe`) hängt an
   mehreren Stellen direkt am GameSpy/WOL-Mehrspielercode, auch in Kerndateien wie
   `gameinitmgr.cpp` (Spielstart) – nicht nur in den ca. 48 reinen Mehrspieler-Dialog-

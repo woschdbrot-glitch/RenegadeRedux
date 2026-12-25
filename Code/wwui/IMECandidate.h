@@ -38,7 +38,9 @@
 #include "Notify.h"
 #include "win.h"
 #include "unichar.h"
+#ifdef _WIN32
 #include <imm.h>
+#endif
 #include <vector>
 
 namespace IME {

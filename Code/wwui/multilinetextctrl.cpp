@@ -38,7 +38,9 @@
 #include "assetmgr.h"
 #include "stylemgr.h"
 #include "dialogbase.h"
+#ifdef _WIN32
 #include <winuser.h>
+#endif
 #include <algorithm>
 #include <limits>
 

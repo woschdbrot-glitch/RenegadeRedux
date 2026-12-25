@@ -13,9 +13,10 @@ set(WWUI_SRC
     editctrl.cpp
     healthbarctrl.cpp
     imagectrl.cpp
-    IMECandidate.cpp
-    IMECandidateCtrl.cpp
-    IMEManager.cpp
+    $<$<BOOL:${WIN32}>:IMECandidate.cpp>
+    $<$<BOOL:${WIN32}>:IMECandidateCtrl.cpp>
+    $<$<BOOL:${WIN32}>:IMEManager.cpp>
+    $<$<NOT:$<BOOL:${WIN32}>>:IMEManager_stub.cpp>
     inputctrl.cpp
     listctrl.cpp
     listiconmgr.cpp
