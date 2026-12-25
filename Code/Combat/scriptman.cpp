@@ -49,6 +49,15 @@
 #include <stdio.h>
 #include <win.h>
 
+#ifdef OPENW3D_SCRIPTS_STATIC
+// The 4 entry points "Scripts" normally exports from its shared library (see Scripts/DLLmain.cpp
+// resp. Scripts/scripts_static_exports.cpp), declared here so Load_Scripts can call them directly.
+extern ScriptClass* Create_Script(const char* name);
+extern void Destroy_Script(ScriptClass* script);
+extern bool Set_Script_Commands(ScriptCommandsClass* commands);
+extern void Set_Request_Destroy_Func(void (*function)(ScriptClass*));
+#endif
+
 ScriptCommands* EngineCommands = nullptr;
 
 #if 1
@@ -160,6 +169,27 @@ void ScriptManager::Load_Scripts(const char* dll_filename)
 		return;
 	}
 
+#ifdef OPENW3D_SCRIPTS_STATIC
+	// Web port (M1, see docs/WEB_STATUS.md): "Scripts" is linked straight into this binary
+	// instead of loaded from a platform shared library, so call its 4 entry points directly
+	// instead of resolving them by name from a DLL/.so.
+	(void)dll_path;
+	ScriptCreateFunct = &Create_Script;
+	ScriptDestroyFunct = &Destroy_Script;
+	Set_Request_Destroy_Func(Request_Destroy_Script);
+
+	if (CombatManager::Are_Observers_Active()) {
+		ScriptCommandsClass commands;
+		commands.Commands = EngineCommands;
+
+		if (!Set_Script_Commands(&commands)) {
+			Debug_Say(("Failed to set script commands!\n"));
+			// This should keep us from going to scripts!
+			ScriptCreateFunct = nullptr;
+		}
+	}
+	return;
+#else
 	hDLL = SharedObject::LoadObject(dll_path.string().c_str());
 
 	if (hDLL == nullptr) {
@@ -216,6 +246,7 @@ void ScriptManager::Load_Scripts(const char* dll_filename)
 			Debug_Say(("Cound not find Set_Script_Commands\n"));
 		}
 	}
+#endif // OPENW3D_SCRIPTS_STATIC
 }
 
 

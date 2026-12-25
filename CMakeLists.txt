@@ -62,16 +62,18 @@ add_feature_info(SDL3Build W3D_BUILD_OPTION_SDL3 "Build OpenW3D with SDL3")
 cmake_dependent_option(W3D_BUILD_OPTION_WEBBROWSER "Build OpenW3D with webbrowser." ON WIN32 OFF)
 add_feature_info(BrowserBuild W3D_BUILD_OPTION_WEBBROWSER "Build OpenW3D with webbrowser")
 
-# Do we want to build with ffmpeg for audio/video decoding?
-cmake_dependent_option(W3D_BUILD_OPTION_FFMPEG "Build with ffmpeg." OFF WIN32 ON)
+# Do we want to build with ffmpeg for audio/video decoding? Forced on for native Linux/macOS builds
+# (no Miles there); left as a normal, overridable option on Windows and Emscripten (web port M1 skips
+# it: video/audio come later, see docs/WEB_STATUS.md).
+cmake_dependent_option(W3D_BUILD_OPTION_FFMPEG "Build with ffmpeg." OFF "WIN32 OR EMSCRIPTEN" ON)
 add_feature_info(FFMpegBuild W3D_BUILD_OPTION_FFMPEG "Build OpenW3D with FFMpeg")
 
 # Do we want to build with OpenAL/ffmpeg for audio playback?
 cmake_dependent_option(W3D_BUILD_OPTION_OPENAL "Build with openal." ON W3D_BUILD_OPTION_FFMPEG OFF)
 add_feature_info(OpenALBuild W3D_BUILD_OPTION_OPENAL "Build OpenW3D with OpenAL")
 
-# Do we want to build with freetype for font rendering?
-cmake_dependent_option(W3D_BUILD_OPTION_FREETYPE "Build with freetype." OFF WIN32 ON)
+# Do we want to build with freetype for font rendering? Same reasoning as FFmpeg above.
+cmake_dependent_option(W3D_BUILD_OPTION_FREETYPE "Build with freetype." OFF "WIN32 OR EMSCRIPTEN" ON)
 add_feature_info(FreetypeBuild W3D_BUILD_OPTION_FREETYPE "Build OpenW3D with freetype")
 
 option(W3D_BUILD_QT_TOOLS "Build Qt-based GUI tools." OFF)
@@ -80,6 +82,31 @@ add_feature_info(QtTools W3D_BUILD_QT_TOOLS "Build Qt front-end tools")
 if(NOT WIN32)
     add_compile_definitions(stricmp=strcasecmp)
     add_compile_definitions(strnicmp=strncasecmp)
+    add_compile_definitions(strcmpi=strcasecmp)
+    add_compile_definitions(_stricmp=strcasecmp)
+    add_compile_definitions(_strnicmp=strncasecmp)
+    add_compile_definitions(_wcsicmp=wcscasecmp)
+    add_compile_definitions(_wcsnicmp=wcsncasecmp)
+    # MSVC's <stdlib.h> path-length limits (used for fixed-size filename buffers), same values
+    # as on Windows.
+    add_compile_definitions(_MAX_PATH=260)
+    add_compile_definitions(_MAX_DRIVE=3)
+    add_compile_definitions(_MAX_DIR=256)
+    add_compile_definitions(_MAX_FNAME=256)
+    add_compile_definitions(_MAX_EXT=256)
+    # winuser.h style-bit constants, reused by the engine's own D3D-rendered dialog controls
+    # (wwui) as plain flag values, not for any real Win32 window; values are the stable
+    # ones winuser.h has always defined.
+    add_compile_definitions(WS_VISIBLE=0x10000000L)
+    add_compile_definitions(WS_BORDER=0x00800000L)
+    add_compile_definitions(SS_LEFT=0x00000000L)
+    add_compile_definitions(SS_CENTER=0x00000001L)
+    add_compile_definitions(SS_RIGHT=0x00000002L)
+    add_compile_definitions(SS_LEFTNOWORDWRAP=0x0000000CL)
+    add_compile_definitions(SS_BLACKFRAME=0x00000007L)
+    add_compile_definitions(SS_ETCHEDHORZ=0x00000010L)
+    add_compile_definitions(SS_TYPEMASK=0x0000001FL)
+    add_compile_definitions(SS_CENTERIMAGE=0x00000200L)
 endif()
 
 include(FetchContent)
@@ -139,13 +166,27 @@ if(WIN32)
         include(icu)
     endif()
 else()
-    set(W3D_BUILD_OPTION_ICU ON)
-    include(icu)
+    # Web (Emscripten): skip ICU for the first port (adds a long wasm32 vcpkg build of its own);
+    # wwcommon's fallback "wwlib/wchar" path covers text handling instead. Desktop Linux/macOS keep ICU.
+    cmake_dependent_option(W3D_BUILD_OPTION_ICU "Build with ICU." ON "NOT EMSCRIPTEN" OFF)
+    add_feature_info(ICUBuild W3D_BUILD_OPTION_ICU "Build OpenW3D with ICU")
+
+    if(W3D_BUILD_OPTION_ICU)
+        include(icu)
+    endif()
 endif()
 
 include(dx9)
 
-include(gamespy)
+# GameSpy SDK (WOL/matchmaking, see WWOnline): multiplayer is milestone M7, after the campaign is
+# playable (CLAUDE.md), and its SDK headers refuse to compile for a platform they don't recognize,
+# wasm32-emscripten included. Skip it for the web port for now; a real fix means porting GameSpy's
+# sockets to Emscripten's, which is its own, later task.
+cmake_dependent_option(W3D_BUILD_OPTION_GAMESPY "Build with the GameSpy SDK (WOL/matchmaking)." ON "NOT EMSCRIPTEN" OFF)
+add_feature_info(GamespyBuild W3D_BUILD_OPTION_GAMESPY "Build OpenW3D with the GameSpy SDK")
+if(W3D_BUILD_OPTION_GAMESPY)
+    include(gamespy)
+endif()
 
 # Add main build targets
 add_subdirectory(Code)

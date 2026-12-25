@@ -43,6 +43,7 @@
 #include "rendobj.h"
 #include "pointgr.h"
 #include "seglinerenderer.h"
+#include <algorithm>
 #include "linegrp.h"
 
 class ParticleEmitterClass;

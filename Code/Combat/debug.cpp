@@ -517,7 +517,9 @@ void operator delete(void *p, size_t /* size */) noexcept
 
 
 
+#ifdef _WIN32
 #include <imagehlp.h>
+#endif
 
 
 #define WALK_FRAMES 8
@@ -530,7 +532,13 @@ struct NewCallerStruct {
 
 
 void* ReturnAddresses[20];
+#ifdef _WIN32
 int Stack_Walk(void **return_addresses, int num_addresses, CONTEXT *);
+#else
+// The real definition below is MSVC/x86-asm-only and permanently disabled (#if (0)); this
+// declaration only needs to match its unused-outside-that-block call sites.
+int Stack_Walk(void **return_addresses, int num_addresses, void *);
+#endif
 bool Lookup_Symbol(void *code_ptr, char *symbol, int &displacement);
 void *NewMutex = nullptr;
 

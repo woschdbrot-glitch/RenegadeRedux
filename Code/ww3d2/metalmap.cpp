@@ -47,6 +47,7 @@
 #include "texture.h"
 #include "ww3dformat.h"
 #include "ww3d.h"
+#include <algorithm>
 #include <vp.h>
 #include <ini.h>
 #include <point.h>

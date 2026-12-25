@@ -42,9 +42,31 @@
 #include <cassert>
 #include <limits>
 
+#ifdef _WIN32
 #include <wtypes.h>	// for SYSTEMTIME
+#else
+#include <ctime>
+#endif
 
 FileClass * _DiagLogFile = nullptr;
+
+namespace {
+struct DiagLogTime { int wMonth, wDay, wYear, wHour, wMinute, wSecond; };
+
+DiagLogTime Get_Diag_Log_Time(void)
+{
+#ifdef _WIN32
+	SYSTEMTIME dt;
+	::GetSystemTime(&dt);
+	return { dt.wMonth, dt.wDay, dt.wYear, dt.wHour, dt.wMinute, dt.wSecond };
+#else
+	time_t now = ::time(nullptr);
+	struct tm utc;
+	::gmtime_r(&now, &utc);
+	return { utc.tm_mon + 1, utc.tm_mday, utc.tm_year + 1900, utc.tm_hour, utc.tm_min, utc.tm_sec };
+#endif
+}
+}
 
 /*
 **
@@ -69,8 +91,7 @@ void	DiagLogClass::Init( void )
 		_DiagLogFile = file;
 	}
 
-	SYSTEMTIME dt;
-	::GetSystemTime( &dt );
+	DiagLogTime dt = Get_Diag_Log_Time();
 	StringClass dt_string;
 	dt_string.Format( "%02d/%02d/%02d %02d:%02d:%02d", dt.wMonth, dt.wDay, dt.wYear, dt.wHour, dt.wMinute, dt.wSecond );
 	DIAG_LOG(( "OPEN", "%s", (const char *)dt_string ));
@@ -79,8 +100,7 @@ void	DiagLogClass::Init( void )
 void	DiagLogClass::Shutdown( void )
 {
 	if ( _DiagLogFile != nullptr ) {
-		SYSTEMTIME dt;
-		::GetSystemTime( &dt );
+		DiagLogTime dt = Get_Diag_Log_Time();
 		StringClass dt_string;
 		dt_string.Format( "%02d/%02d/%02d %02d:%02d:%02d", dt.wMonth, dt.wDay, dt.wYear, dt.wHour, dt.wMinute, dt.wSecond );
 		DIAG_LOG(( "CLOS", "%s", (const char *)dt_string ));

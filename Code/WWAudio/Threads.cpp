@@ -34,7 +34,9 @@
 #include "Threads.h"
 #include "refcount.h"
 #include "Utils.h"
+#ifdef _WIN32
 #include <process.h>
+#endif
 #include "wwdebug.h"
 #include "systimer.h"
 

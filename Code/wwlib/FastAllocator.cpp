@@ -17,6 +17,7 @@
 */
 
 #include "FastAllocator.h"
+#include <new>
 
 FastAllocatorGeneral* generalAllocator; //This general allocator will do all allocations for us.
 

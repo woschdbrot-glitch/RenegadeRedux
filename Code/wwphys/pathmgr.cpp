@@ -41,6 +41,9 @@
 #include "win.h"
 #include "wwmemlog.h"
 #include "systimer.h"
+#ifndef _WIN32
+#include <chrono>
+#endif
 
 
 ////////////////////////////////////////////////////////////////
@@ -81,7 +84,11 @@ PathMgrClass::Initialize (void)
 	//	Determine what the resolution of our timer is
 	//
 	if (TicksPerMilliSec == 0) {
+#ifdef _WIN32
 		::QueryPerformanceFrequency ((LARGE_INTEGER *)&TicksPerMilliSec);
+#else
+		TicksPerMilliSec = 1000000000LL; // std::chrono::nanoseconds ticks per second, see Get_Time().
+#endif
 		TicksPerMilliSec /= 1000;
 	}
 
@@ -321,7 +328,12 @@ static inline int64_t
 Get_Time (void)
 {
 	int64_t curr_time = 0;
+#ifdef _WIN32
 	::QueryPerformanceCounter ((LARGE_INTEGER *)&curr_time);
+#else
+	curr_time = std::chrono::duration_cast<std::chrono::nanoseconds>(
+		std::chrono::steady_clock::now().time_since_epoch()).count();
+#endif
 	return curr_time;
 }
 

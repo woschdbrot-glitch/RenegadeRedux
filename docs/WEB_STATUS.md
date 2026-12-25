@@ -7,8 +7,94 @@ Dieser Stand ist für eine neue Sitzung gedacht, die hier weitermacht. Siehe auc
 
 **M0 (Referenz) – abgenommen am 2026-12-25.** Native Windows-Build (Vulkan) läuft,
 Mission 1 (Intro/Kampagnenstart) wurde mit der echten Steam-Installation des Inhabers
-geprüft und rendert korrekt (Video, Logo, 3D-Szene). Bereit für M1 nach Freigabe des
-Inhabers.
+geprüft und rendert korrekt (Video, Logo, 3D-Szene).
+
+**M1 (Übersetzen) – vom Inhaber am 2026-12-25 freigegeben, in Arbeit.** Noch nicht
+abgenommen: das Ziel ist ein gelinktes `.wasm`, das im Browser bis zum ersten
+Dateizugriff startet – das ist noch nicht gebaut und im Browser geprüft worden.
+Bisher (noch nicht im Browser getestet):
+
+- Emscripten-SDK 3.1.6 installiert unter `E:\Projekte\WebRenegade\emsdk` (gleiche
+  Version wie in der "Bekannter Stand"-Prüfung in `CLAUDE.md`). Falle dabei: frisch
+  installierte Werkzeuge (Python, Node) waren in laufenden Shells nicht im PATH
+  sichtbar; `emsdk_env.bat` erkennt diese Git-Bash-Umgebung fälschlich und gibt
+  Bash-Syntax statt `set`-Befehlen aus – PATH deshalb direkt von Hand gesetzt (siehe
+  `build_web.bat`).
+- Neuer CMake-Preset `web` (`CMakePresets.json`) mit dem Emscripten-Toolchain-File.
+  FFmpeg, Freetype, Mod-Tools und der Server (`W3D_FDS`) sind für den ersten Versuch
+  abgeschaltet; Ton/Video kommen laut `CLAUDE.md`-Reihenfolge später.
+- D3D9-"Vokabular" (nur Enums/Structs, siehe `docs/RHI_DESIGN.md`) baut für Emscripten
+  jetzt auf geholten Headern auf: DXVK's eigene portable Windows-Kompatibilitätsheader
+  plus MinGWs D3D9-Header (`cmake/dx9.cmake`), keine echte D3D9-Bibliothek nötig.
+- Neues Null-Grafik-Backend `Code/ww3d2/rhi/null/rhi_null.cpp`: lässt die Engine
+  starten, ohne dass etwas gezeichnet wird – reicht für M1 (Bild kommt erst in M3 mit
+  WebGPU). Vulkan-Backend bleibt für den nativen Windows-Build unverändert.
+- ICU ist für Emscripten jetzt abschaltbar (nutzt stattdessen den schon vorhandenen
+  `wwlib/wchar`-Pfad), genau wie FFmpeg/Freetype – sonst hätte vcpkg diese für
+  wasm32 erst zeitaufwändig mitbauen müssen.
+- Das Skript-Modul (`Code/Scripts`) ist bisher eine Laufzeit-DLL/​.so; Emscripten kann
+  sowas nicht linken. Für den Web-Build wird es jetzt fest einprogrammiert
+  ("statisch eingebunden", wie in `CLAUDE.md`s Architektur-Tabelle vorgesehen) über
+  eine neue, plattformneutrale Datei `Code/Scripts/scripts_static_exports.cpp`.
+- `BandTest` (ein Windows-only Bandbreitentest-Werkzeug, nicht das eigentliche Spiel)
+  wird für den Web-Build übersprungen.
+- Erste echte Konfiguration (`cmake --preset web`) ist am 2026-12-25 durchgelaufen.
+- **Wichtiger Fund:** Emscripten 3.1.6 (aus `CLAUDE.md`s "Bekannter Stand", einer
+  älteren Prüfung) kennt kein SDL3 – dessen eingebautes SDL-Paket unterstützt nur
+  SDL2. Dieses Projekt braucht aber SDL3 (`OPENW3D_SDL3=1`). Emscripten hat SDL3
+  erst mit Version **4.0.5** (Februar 2025) bekommen. Deshalb wird jetzt die
+  aktuelle Emscripten-Version installiert statt 3.1.6 – eine bewusste, begründete
+  Abweichung von `CLAUDE.md`s altem Stand, der vor der SDL3-Umstellung dieses Forks
+  geprüft wurde.
+- GameSpy-SDK (Mehrspieler-Matchmaking, Milestone M7) lässt sich für Emscripten
+  nicht übersetzen (seine Header kennen nur Windows/Unix/Mac). Für M1 abgeschaltet
+  (neue Option `W3D_BUILD_OPTION_GAMESPY`, Standard: aus für Emscripten) – passt zu
+  `CLAUDE.md`s Reihenfolge (Mehrspieler kommt nach der spielbaren Kampagne).
+- **Emscripten-Version korrigiert:** Die SDL3-Lücke oben wurde isoliert bestätigt (ein
+  Test ganz ohne CMake, nur `emcc -sUSE_SDL=3`, scheitert unter 3.1.6, klappt mit
+  `-sUSE_SDL=2`). Emscripten `latest` installiert/aktiviert → Version **7.0.5** (weit
+  über den nötigen 4.0.5). Das ist jetzt die Version unter
+  `E:\Projekte\WebRenegade\emsdk`.
+- Mit 7.0.5 wurden die 13 wiederverwendbaren Engine-Module (ohne "Commando") Datei für
+  Datei durchgebaut und alle bisher gefundenen echten Compiler-Fehler einzeln
+  behoben – durchweg nach demselben Muster: eine Windows-Funktion/einen Windows-Typ
+  (`#ifdef _WIN32`) absichern und eine einfache, plattformneutrale Alternative
+  daneben schreiben, nie die Funktion weglassen. Betroffen u. a.: fehlende
+  `<algorithm>`/`<new>`-Includes, Zeitmessung (`QueryPerformanceCounter` →
+  `std::chrono`, `timeGetTime` → das Projekt hat dafür schon einen portablen
+  Ersatz in `systimer.h`), Pfadlängen-Konstanten (`_MAX_PATH` & Co., jetzt global
+  definiert wie Windows sie kennt), Fenstergrößen-/Vollbild-Code in
+  `dx8wrapper.cpp` und `ww3d.cpp` (nur für M1 ohne Wirkung, da das Null-Backend
+  noch gar kein echtes Fenster bespielt – echtes Fenster-Handling kommt in M3 mit
+  WebGPU), und tote/abgeschaltete Altlasten wie das AVI-Kinomitschnitt-Feature
+  (`framgrab.cpp`, Video-für-Windows) und die alte MSVC-Stack-Walk-Debughilfe, die
+  für den Web-Build einfach nicht mitgebaut werden.
+  **Bestätigt durch echten Build:** 12 der 13 Module plus `scripts` (statisch) bauen
+  und linken jetzt fehlerfrei zu `.a`-Dateien unter `build/web/Release/` – nur `wwui`
+  bleibt wegen des IME-Fundes (nächster Punkt) noch offen.
+- **Neuer, GameSpy-ähnlicher Fund: die IME-Eingabehilfe (ostasiatische Texteingabe,
+  z. B. Chinesisch/Japanisch) in `Code/wwui` ist komplett an Windows gebunden**
+  (`IMECandidate.cpp/h`, `IMEManager.cpp/h`, `IMECandidateCtrl.cpp/h`, zusammen über
+  3500 Zeilen, rund 66 echte Windows-IME-Aufrufe) und wird nicht nur von ein paar
+  Dialog-Dateien benutzt, sondern direkt als Typ in `dialogmgr.h`, `editctrl.h` und
+  `wwuiinput.h`/`.cpp` eingebaut – also tief in der normalen Dialog-/Eingabe-Logik,
+  nicht sauber abtrennbar wie `BandTest`. Ein Fix braucht eine echte Ersatz-Hülle
+  (gleiche Klassen/Typen, aber ohne echte Windows-IME-Aufrufe), keine einfache
+  Ausschluss-Regel. Das ist analog zum GameSpy/WOL-Fund unten: **eigene, größere
+  Aufgabe für eine der nächsten Sitzungen, noch nicht begonnen.** Zwei kleinere,
+  echte Fehler in `dialogtext.cpp`/`imagectrl.cpp` daneben (alte Windows-
+  Stilkonstanten wie `WS_VISIBLE`, `SS_TYPEMASK` – hier nur als Zahlenwerte benutzt,
+  kein echter Windows-Dialog) sind bereits behoben.
+- Das Hauptprogramm "Commando" (211 Dateien, wird zu `renegade.exe`) hängt an
+  mehreren Stellen direkt am GameSpy/WOL-Mehrspielercode, auch in Kerndateien wie
+  `gameinitmgr.cpp` (Spielstart) – nicht nur in den ca. 48 reinen Mehrspieler-Dialog-
+  Dateien. Diese Datei einfach auszuschließen ist keine Option (sie startet das
+  Spiel). Eine saubere Lösung braucht eine Abstraktion, die Mehrspieler-Aufrufe in
+  diesen Dateien für den Web-Build zu Leerläufen macht – das ist eine eigene,
+  größere Aufgabe für eine der nächsten Sitzungen, noch nicht begonnen.
+- **Noch nicht begonnen:** Commando selbst bauen, irgendetwas im Browser starten, Git-
+  Commit dieser Änderungen (alles bisher nur im Arbeitsverzeichnis auf Branch
+  `web-port`, ungesichert).
 
 ## Repository
 
@@ -31,7 +117,8 @@ Eingerichtet, mit Zustimmung des Inhabers:
 - Git war bereits vorhanden (2.54)
 - GitHub-CLI (`gh`) ist eingeloggt als `woschdbrot-glitch`
 
-Noch nicht eingerichtet: Emscripten-SDK (erst für M1 nötig).
+- Emscripten-SDK 7.0.5 unter `E:\Projekte\WebRenegade\emsdk` (für M1, siehe unten –
+  nicht die 3.1.6 aus `CLAUDE.md`s "Bekannter Stand", siehe Begründung oben)
 
 Grafikkarte dieses PCs: RTX 5080, Vulkan 1.3 mit Raytracing (Ray Query) – reicht für
 den vollen nativen Referenzbau.
@@ -62,6 +149,16 @@ ein reiner `win`-Build gebraucht hätte.
 `renegade.exe` und `renegadeserver.exe` liegen danach in
 `E:\Projekte\WebRenegade\engine\build\win\Release\` (von `.gitignore` ausgeschlossen,
 `/build*`).
+
+## Build-Befehl für M1 (Web/Emscripten, Konfiguration erfolgreich; Build noch offen)
+
+```
+build_web.bat
+```
+
+(unter `E:\Projekte\WebRenegade\build_web.bat` – setzt `EMSDK` und den PATH für
+cmake/ninja/emcc/node/python von Hand, siehe Falle oben, dann `cmake --preset web`
+und `cmake --build --preset web`.)
 
 ## Spieldaten für den Test
 

@@ -120,6 +120,12 @@ RhiUpscaler Rhi_Get_Upscaler(void)
 	return Upscaler;
 }
 
+#ifdef OPENW3D_RHI_NULL
+// No backend to ask for low-latency submission timing; the calls stay as no-ops.
+void Rhi_Set_Reflex_Mode(int) {}
+void Rhi_Reflex_Simulation_Start(void) {}
+void Rhi_Reflex_Simulation_End(void) {}
+#else
 #include "vulkan/vk_reflex.h"
 void Rhi_Set_Reflex_Mode(int mode)
 {
@@ -131,3 +137,4 @@ void Rhi_Reflex_Simulation_End(void)
 	vkrhi::Reflex_Simulation_End();
 	vkrhi::Reflex_Render_Submit_Start();
 }
+#endif

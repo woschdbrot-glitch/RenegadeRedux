@@ -278,9 +278,18 @@ add_library(combat STATIC)
 target_link_libraries(combat PRIVATE
     wwcommon
     wwlib
-    dinput8
-    dxguid
 )
+
+if(WIN32)
+    target_link_libraries(combat PRIVATE dinput8 dxguid)
+endif()
+
+if(EMSCRIPTEN)
+    # Web port (M1): "scripts" is linked straight into the binary here instead of loaded as a
+    # platform shared library (see Scripts/CMakeLists.txt and docs/WEB_STATUS.md).
+    target_link_libraries(combat PRIVATE scripts)
+    target_compile_definitions(combat PRIVATE OPENW3D_SCRIPTS_STATIC)
+endif()
 
 if(W3D_BUILD_OPTION_SDL3)
     list(APPEND COMBAT_SRC

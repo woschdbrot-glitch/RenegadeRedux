@@ -47,9 +47,12 @@ target_include_directories(wwcommon INTERFACE
 )
 
 target_link_libraries(wwcommon INTERFACE
-    gamespy
     d3d9lib
 )
+
+if(TARGET gamespy)
+    target_link_libraries(wwcommon INTERFACE gamespy)
+endif()
 
 if(TARGET ffmpeg)
     target_link_libraries(wwcommon INTERFACE ffmpeg)
@@ -82,7 +85,9 @@ add_subdirectory(wwdebug)
 add_subdirectory(wwlib)
 add_subdirectory(WWMath)
 add_subdirectory(wwnet)
-add_subdirectory(WWOnline)
+if(TARGET gamespy)
+    add_subdirectory(WWOnline)
+endif()
 add_subdirectory(wwphys)
 add_subdirectory(wwsaveload)
 add_subdirectory(wwtranslatedb)
@@ -90,7 +95,11 @@ add_subdirectory(wwui)
 add_subdirectory(wwutil)
 
 # Final targets
-add_subdirectory(BandTest)
+if (NOT EMSCRIPTEN)
+    # Standalone bandwidth-test DLL, irrelevant to the game itself; Emscripten also can't link a
+    # SHARED library the way this target wants (see docs/WEB_STATUS.md, milestone M1).
+    add_subdirectory(BandTest)
+endif()
 add_subdirectory(Launcher)
 add_subdirectory(Scripts)
 add_subdirectory(Commando)

@@ -77,6 +77,19 @@
                 "VCPKG_TARGET_TRIPLET": "x64-linux",
                 "W3D_BUILD_QT_TOOLS": "ON"
             }
+        },
+        {
+            "name": "web",
+            "inherits": "default",
+            "displayName": "Web (Emscripten / WebAssembly, M1)",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+                "W3D_TOOLS": "OFF",
+                "W3D_FDS": "OFF",
+                "W3D_BUILD_OPTION_FFMPEG": "OFF",
+                "W3D_BUILD_OPTION_FREETYPE": "OFF",
+                "BUILD_TESTING": "OFF"
+            }
         }
     ],
     "buildPresets": [
@@ -106,6 +119,13 @@
             "configurePreset": "linux-qt",
             "displayName": "Build Linux + Qt",
             "description": "Build Qt-enabled Linux binaries",
+            "configuration": "Release"
+        },
+        {
+            "name": "web",
+            "configurePreset": "web",
+            "displayName": "Build Web (Emscripten)",
+            "description": "Build the WebAssembly client",
             "configuration": "Release"
         }
     ],
@@ -159,6 +179,19 @@
                 {
                     "type": "build",
                     "name": "linux-qt"
+                }
+            ]
+        },
+        {
+            "name": "web",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "web"
+                },
+                {
+                    "type": "build",
+                    "name": "web"
                 }
             ]
         }

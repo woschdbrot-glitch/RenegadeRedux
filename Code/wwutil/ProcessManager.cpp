@@ -162,6 +162,9 @@ const char *Process::GetCurrentProcessPath()
 			}
 			process_name_buffer.resize(2 * process_name_buffer.size());
 		}
+#elif defined(__EMSCRIPTEN__)
+		// No real executable path in the browser.
+		process_name = nullptr;
 #else
 #error "Not implemented"
 #endif

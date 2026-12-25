@@ -882,7 +882,11 @@ void TextureLoader::Flush_Pending_Load_Tasks(void)
 
 
 // Nework update macro for texture loader.
+#ifdef _WIN32
 #include <mmsystem.h>
+#else
+#include "systimer.h"
+#endif
 #define UPDATE_NETWORK 											\
 	if (network_callback) {                            \
 		unsigned int time2 = timeGetTime();            \

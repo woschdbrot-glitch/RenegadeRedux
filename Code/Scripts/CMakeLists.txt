@@ -68,10 +68,17 @@ set(SCRIPTS_SRC
     scripts.h
 )
 
-# Targets to build.
-add_library(scripts SHARED)
-
-target_compile_definitions(scripts PRIVATE BUILDING_DLL)
+# Targets to build. Emscripten can't link a shared library the way the rest of this project
+# wants one (see docs/WEB_STATUS.md, milestone M1), so the web port links it statically instead
+# (see CLAUDE.md: "Skripte: statisch einbinden"); its own cross-platform export shim replaces
+# the Windows-only DLLmain.cpp in that case.
+if(EMSCRIPTEN)
+    add_library(scripts STATIC)
+    list(APPEND SCRIPTS_SRC scripts_static_exports.cpp)
+else()
+    add_library(scripts SHARED)
+    target_compile_definitions(scripts PRIVATE BUILDING_DLL)
+endif()
 
 target_link_libraries(scripts PRIVATE
     wwcommon

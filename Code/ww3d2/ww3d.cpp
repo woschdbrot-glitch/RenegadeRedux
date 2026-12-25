@@ -121,7 +121,7 @@
 #include "animatedsoundmgr.h"
 
 
-#ifndef _UNIX
+#ifdef _WIN32
 #include "framgrab.h"
 #endif
 
@@ -292,8 +292,10 @@ WW3DErrorType WW3D::Init(void *hwnd, char * /*defaultpal*/, bool lite)
 	WWDEBUG_SAY(("Allocate Debug Resources\n"));
 	Allocate_Debug_Resources();
 
+#ifdef _WIN32
  	[[maybe_unused]] MMRESULT r=timeBeginPeriod(1);
 	WWASSERT(r==TIMERR_NOERROR);
+#endif
 
 	/*
 	** Initialize the dazzle system
@@ -1340,7 +1342,15 @@ void WW3D::Make_Screen_Shot( const char * filename_base )
 	fb->GetDesc(&desc);
 
 	RECT bounds;
+#ifdef _WIN32
 	GetWindowRect(_Hwnd,&bounds);
+#else
+	// No real window yet on this platform; use the full back buffer. See docs/WEB_STATUS.md, milestone M3.
+	bounds.left = 0;
+	bounds.top = 0;
+	bounds.right = static_cast<LONG>(desc.Width);
+	bounds.bottom = static_cast<LONG>(desc.Height);
+#endif
 
 	D3DLOCKED_RECT lrect;
 

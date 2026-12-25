@@ -21,7 +21,11 @@
 #define UNICHAR_H
 
 #include <wchar.h>
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <cstdlib>
+#endif
 #include <assert.h>
 
 typedef wchar_t unichar_t;
@@ -32,8 +36,13 @@ typedef wchar_t unichar_t;
 #define u_vsnprintf_u(w, x, y, z) vswprintf(w, x, y, z)
 #define u_strcmp(x, y) wcscmp(x, y)
 #define u_strncmp(x, y, z) wcsncmp(x, y, z)
+#ifdef _WIN32
 #define u_strcasecmp(x, y, z) _wcsicmp(x, y)
-#define u_strncasecmp(x, y, z, w) wcsnicmp(x, y, z)
+#define u_strncasecmp(x, y, z, w) _wcsnicmp(x, y, z)
+#else
+#define u_strcasecmp(x, y, z) wcscasecmp(x, y)
+#define u_strncasecmp(x, y, z, w) wcsncasecmp(x, y, z)
+#endif
 #define u_strpbrk(x, y) wcspbrk(x, y)
 #define u_isspace(x) iswspace(x)
 #define u_tolower(x) towlower(x)
@@ -47,6 +56,7 @@ typedef wchar_t unichar_t;
 #define U_COMPARE_CODE_POINT_ORDER 0x8000
 #define U_CHAR(str) (L##str)
 
+#ifdef _WIN32
 inline size_t u_mbtows(unichar_t* dst, const char* src, size_t len)
 {
 	assert(len < INT_MAX);
@@ -70,5 +80,20 @@ inline size_t u_wstomb(char* dst, const unichar_t* src, size_t len)
 
 	return size_t(retval);
 }
+#else
+// No ICU, no Win32: fall back to the C library's narrow/wide conversion (best-effort, locale
+// dependent). Used only when both ICU and Windows are unavailable, see Code/CMakeLists.txt.
+inline size_t u_mbtows(unichar_t* dst, const char* src, size_t len)
+{
+	assert(len < INT_MAX);
+	return mbstowcs(dst, src, len);
+}
+
+inline size_t u_wstomb(char* dst, const unichar_t* src, size_t len)
+{
+	assert(len < INT_MAX);
+	return wcstombs(dst, src, len);
+}
+#endif
 
 #endif // UNICHAR_H

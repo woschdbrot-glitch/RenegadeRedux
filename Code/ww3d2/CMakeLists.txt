@@ -34,7 +34,7 @@ set(WW3D2_SRC
     dynamesh.cpp
     font3d.cpp
     formconv.cpp
-    framgrab.cpp
+    $<$<BOOL:${WIN32}>:framgrab.cpp>
     hanim.cpp
     hanimmgr.cpp
     hcanim.cpp
@@ -230,9 +230,11 @@ add_library(ww3d2 STATIC)
 target_link_libraries(ww3d2 PRIVATE
     wwcommon
     wwlib
-    vfw32
-    winmm
 )
+
+if(WIN32)
+    target_link_libraries(ww3d2 PRIVATE vfw32 winmm)
+endif()
 
 if(TARGET Freetype::Freetype)
     target_link_libraries(ww3d2 PUBLIC Freetype::Freetype)
@@ -240,6 +242,12 @@ endif()
 
 target_sources(ww3d2 PRIVATE ${WW3D2_SRC})
 
+if(EMSCRIPTEN)
+    # No GPU backend yet for the web port (M3 adds WebGPU): a null RHI lets the engine start and
+    # reach its first file access (M1). See docs/RHI_DESIGN.md and docs/WEB_STATUS.md.
+    target_sources(ww3d2 PRIVATE rhi/null/rhi_null.cpp)
+    target_compile_definitions(ww3d2 PRIVATE OPENW3D_RHI_NULL)
+else()
 # Vulkan renderer (needs volk, vulkan-headers, VulkanMemoryAllocator and glslangValidator).
 find_package(volk CONFIG REQUIRED)
 find_package(VulkanMemoryAllocator CONFIG REQUIRED)
@@ -335,6 +343,7 @@ if(W3D_FIDELITYFX_DIR AND EXISTS "${W3D_FIDELITYFX_DIR}/Kits/FidelityFX/api/incl
     target_compile_definitions(ww3d2 PRIVATE W3D_RHI_FSR)
     message(STATUS "FSR (FidelityFX) support: ${W3D_FIDELITYFX_DIR}")
 endif()
+endif() # EMSCRIPTEN (null RHI) / else (Vulkan RHI)
 
 # This module needs building differently for the level editor
 if (W3D_TOOLS)

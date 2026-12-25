@@ -641,11 +641,18 @@ void DX8Wrapper::Enumerate_Devices()
 // OpenW3D: the resolution when none has been chosen yet: the main monitor's own, or 1280 x 720 in a window.
 static void Get_First_Resolution(bool windowed, int &width, int &height)
 {
+#ifdef _WIN32
 	DEVMODEA mode = {};
 	mode.dmSize = sizeof(mode);
 	const bool known = !windowed && EnumDisplaySettingsA(nullptr, ENUM_CURRENT_SETTINGS, &mode) && mode.dmPelsWidth > 0 && mode.dmPelsHeight > 0;
 	width = known ? int(mode.dmPelsWidth) : 1280;
 	height = known ? int(mode.dmPelsHeight) : 720;
+#else
+	// No real window/monitor yet on this platform; see docs/WEB_STATUS.md, milestone M3.
+	(void)windowed;
+	width = 1280;
+	height = 720;
+#endif
 }
 
 bool DX8Wrapper::Set_Any_Render_Device(void)
@@ -877,6 +884,7 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 		** Enforce a required set of window styles and size if the main window
 		** IS NOT A CHILD WINDOW.  :)
 		*/
+#ifdef _WIN32
 		if ((::GetWindowLong(_Hwnd, GWL_STYLE) & WS_CHILD) == 0) {
 			if (IsWindowed) {
 				::SetWindowLong(_Hwnd, GWL_STYLE, WS_SYSMENU|WS_CAPTION|WS_MINIMIZEBOX|WS_CLIPCHILDREN);
@@ -884,13 +892,16 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 				// Always resize the window to the desired resolution in windowed mode.
 				resize_window = true;
 			} else {
-#ifdef _WIN32
 				// OpenW3D: borderless window covering the monitor; the back buffer is scaled to it.
 				Cover_Monitor(_Hwnd, false);
-#endif
 				resize_window = false;
 			}
 		}
+#else
+		// No window to style yet on this platform: no RHI backend draws through a real window
+		// here before M3 (WebGPU), see docs/WEB_STATUS.md.
+		resize_window = false;
+#endif
 // End Denzil - DX window initialzaion
 
 		// In windowed mode, define the bitdepth from desktop mode (as it can't be changed)
@@ -933,6 +944,7 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 	} else {
 
 // 10/23/01 - Denzil - DX Window initialization
+#ifdef _WIN32
 		// For fullscreen set the window style to WS_POPUP (Recommended in DX docs)
 		SetWindowLong(_Hwnd, GWL_STYLE, WS_POPUP);
 
@@ -946,6 +958,7 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 		Get_Fullscreen_Monitor_Rect(_Hwnd, area);
 		SetWindowPos(_Hwnd, HWND_TOP, area.left, area.top, area.right - area.left, area.bottom - area.top,
 			SWP_SHOWWINDOW|SWP_NOCOPYBITS|SWP_FRAMECHANGED|SWP_NOACTIVATE);	// activation is left to ShowWindow
+#endif
 
 		// We already resized the window
 		resize_window = false;
@@ -3085,7 +3098,9 @@ void DX8Wrapper::Set_Gamma(float gamma,float bright,float contrast,bool calibrat
 
 	if (Get_Current_Caps()->Support_Gamma())	{
 		DX8Wrapper::_Get_D3D_Device8()->SetGammaRamp(0,flag,&ramp);
-	} else {
+	}
+#ifdef _WIN32
+	else {
 		HWND hwnd = GetDesktopWindow();
 		HDC hdc = GetDC(hwnd);
 		if (hdc)
@@ -3094,6 +3109,7 @@ void DX8Wrapper::Set_Gamma(float gamma,float bright,float contrast,bool calibrat
 			ReleaseDC (hwnd, hdc);
 		}
 	}
+#endif
 }
 
 const char* DX8Wrapper::Get_DX8_Render_State_Name(D3DRENDERSTATETYPE state)

@@ -468,6 +468,7 @@ void CompressedVisTableClass::Save(ChunkSaveClass & csave)
 
 void CompressedVisTableClass::Load (void* hfile)
 {
+#ifdef _WIN32
 	WWMEMLOG(MEM_VIS);
 	/*
 	** Free the buffer
@@ -492,12 +493,18 @@ void CompressedVisTableClass::Load (void* hfile)
 		Buffer = new uint8[BufferSize];
 		::ReadFile ((HANDLE)hfile, Buffer, sizeof (uint8) * BufferSize, &dwbytes_read, nullptr);
 	}
+#else
+	// Unused on this platform: nothing calls this raw-handle overload (see
+	// VisTableMgrClass::Load, which uses the ChunkLoadClass overload below instead).
+	(void)hfile;
+#endif
 
 	return;
 }
 
 void CompressedVisTableClass::Save (void* hfile)
 {
+#ifdef _WIN32
 	if ((HANDLE)hfile != INVALID_HANDLE_VALUE) {
 
 		/*
@@ -511,6 +518,9 @@ void CompressedVisTableClass::Save (void* hfile)
 		*/
 		::WriteFile ((HANDLE)hfile, Buffer, sizeof (uint8) * BufferSize, &dwbytes_written, nullptr);
 	}
+#else
+	(void)hfile;
+#endif
 
 	return;
 }

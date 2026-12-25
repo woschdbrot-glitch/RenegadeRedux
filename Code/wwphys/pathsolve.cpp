@@ -37,7 +37,11 @@
 
 #include "pathsolve.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <chrono>
+#endif
 #include "Pathfind.h"
 #include "PathfindPortal.h"
 #include "PathNode.h"
@@ -91,7 +95,12 @@ static inline int64_t
 Get_Time (void)
 {
 	int64_t curr_time = 0;
+#ifdef _WIN32
 	::QueryPerformanceCounter ((LARGE_INTEGER *)&curr_time);
+#else
+	curr_time = std::chrono::duration_cast<std::chrono::nanoseconds>(
+		std::chrono::steady_clock::now().time_since_epoch()).count();
+#endif
 	return curr_time;
 }
 
@@ -218,7 +227,11 @@ PathSolveClass::PathSolveClass (void)
 	// per millisecond we will get.
 	//
 	if (_TicksPerMilliSec == 0) {
+#ifdef _WIN32
 		::QueryPerformanceFrequency ((LARGE_INTEGER *)&_TicksPerMilliSec);
+#else
+		_TicksPerMilliSec = 1000000000LL; // std::chrono::nanoseconds ticks per second, see Get_Time().
+#endif
 		_TicksPerMilliSec /= 1000;
 	}
 
@@ -248,7 +261,11 @@ PathSolveClass::PathSolveClass (const Vector3 &start, const Vector3 &dest)
 	// per millisecond we will get.
 	//
 	if (_TicksPerMilliSec == 0) {
+#ifdef _WIN32
 		::QueryPerformanceFrequency ((LARGE_INTEGER *)&_TicksPerMilliSec);
+#else
+		_TicksPerMilliSec = 1000000000LL; // std::chrono::nanoseconds ticks per second, see Get_Time().
+#endif
 		_TicksPerMilliSec /= 1000;
 	}
 
