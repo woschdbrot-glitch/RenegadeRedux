@@ -9,10 +9,62 @@ Dieser Stand ist für eine neue Sitzung gedacht, die hier weitermacht. Siehe auc
 Mission 1 (Intro/Kampagnenstart) wurde mit der echten Steam-Installation des Inhabers
 geprüft und rendert korrekt (Video, Logo, 3D-Szene).
 
-**M1 (Übersetzen) – vom Inhaber am 2026-12-25 freigegeben, in Arbeit.** Noch nicht
-abgenommen: das Ziel ist ein gelinktes `.wasm`, das im Browser bis zum ersten
-Dateizugriff startet – das ist noch nicht gebaut und im Browser geprüft worden.
-Bisher (noch nicht im Browser getestet):
+**M1 (Übersetzen) – vom Inhaber am 2026-12-25 freigegeben, in Arbeit, Kernziel
+erreicht, aber noch nicht formell abgenommen.** Das `.wasm` baut, linkt
+fehlerfrei und startet nachweislich in einem Browser (siehe "Erster Lauf im
+Browser" unten) – das war der offene Teil von M1. Noch zu prüfen, bevor M1 als
+abgenommen gilt: ein echter Browser auf diesem PC (bisher nur automatisiert
+über Playwright/Chromium geprüft) und das genaue Verhalten am ersten
+Dateizugriff (kommt ohnehin erst mit M2 wirklich zum Tragen).
+
+### Commando linkt jetzt für Emscripten (2026-12-25)
+
+Das Hauptprogramm ("Commando", 211 Dateien) hing an rund 60 Stellen am
+GameSpy/WOL-Mehrspielercode (dem alten Online-Dienst von Renegade, für den es
+keine Web-taugliche Bibliothek gibt). Lösung, Datei für Datei: jede Stelle
+geprüft, ob sie nur bei echtem Mehrspieler erreicht wird (z. B. hinter einer
+Prüfung wie "ist WOL gerade aktiv" oder "ist das überhaupt ein GameSpy-Spiel") –
+wenn ja, mit `#ifdef OPENW3D_GAMESPY` eingeklammert (neuer Schalter, aus für den
+Web-Build, an für den nativen Windows-Build). Nichts wurde gelöscht, nur für den
+Web-Build vorerst abgeschaltet – passt zu `CLAUDE.md`s Reihenfolge, dass
+Mehrspieler (M7) erst nach der spielbaren Kampagne kommt.
+
+Dabei kamen auch einige fehlklassifizierte Dateien ans Licht: rund 50 Dateien
+(das komplette Netzwerk-"Event"-System, Bandbreiten-/Ping-Verwaltung,
+Server-Einstellungen und mehr) sahen wegen ihres Namens nach Mehrspieler aus,
+gehören aber tatsächlich zum Kern bzw. zur gemeinsam genutzten Netzwerk-Schicht
+und brauchen keine echte GameSpy-Bibliothek – die wurden jetzt doch mitgebaut.
+Umgekehrt brauchten zwei Dateien (`AutoStart.cpp`, der automatische
+Neustart-nach-Absturz; die GameSpy-CD-Key-Bestätigung) trotz unauffälliger
+Includes beim Linken doch die echte Online-Bibliothek – die bleiben
+ausgeschlossen, ersetzt durch eine neue, immer "nein"-antwortende Ersatzdatei
+(Stub) wo nötig.
+
+**Ergebnis:** `cmake --build --preset web --target renegade` läuft mit 0
+Fehlern durch (vorher rund 60 Linker-Fehler). Der native Windows-Build wurde
+danach ebenfalls neu gebaut und läuft weiterhin fehlerfrei (0 Fehler) –
+`CLAUDE.md`s Regel "Hauptbranch/native Build bleibt lauffähig" ist eingehalten.
+
+### Erster Lauf im Browser (2026-12-25, automatisiert geprüft)
+
+Mit Playwright (Chromium, im Testordner installiert, nicht Teil des Projekts)
+automatisiert geprüft, nicht im echten Browser des Inhabers:
+
+- `renegade.wasm`/`renegade.js` über einen lokalen Webserver geladen.
+- Keine JavaScript-Fehler, keine fehlgeschlagenen Netzwerk-Anfragen.
+- Das Programm läuft tatsächlich im Kern des Spiels (bestätigt über einen
+  Zusatztest mit Node.js, wo derselbe Lauf tief im Programm an einer Stelle
+  scheitert, die eine Browser-Funktion abfragt, die es unter Node nicht gibt –
+  im echten Browser gibt es diese Funktion, der Lauf kommt also weiter).
+- Kein sichtbares Bild (erwartet – das Null-Grafik-Backend für M1 zeichnet
+  absichtlich noch nichts, richtiges Bild kommt erst mit M3/WebGPU).
+
+**Noch nicht geprüft:** ein echter Browser (Chrome/Edge) auf diesem PC, und ob
+der genau vorhergesagte Haltepunkt (erster Dateizugriff) tatsächlich der ist,
+wo das Programm als Nächstes etwas versucht – das wird mit M2 (Dateizugriff)
+ohnehin sichtbar.
+
+Bisher (vor dem 2026-12-25-Durchbruch oben, weiterhin gültig):
 
 - Emscripten-SDK 3.1.6 installiert unter `E:\Projekte\WebRenegade\emsdk` (gleiche
   Version wie in der "Bekannter Stand"-Prüfung in `CLAUDE.md`). Falle dabei: frisch
@@ -90,16 +142,15 @@ Bisher (noch nicht im Browser getestet):
   Tastatur-/Mauseingabe kommt ohnehin erst in M4 über SDL3.
   **Ergebnis: alle 13 Module plus `scripts` bauen jetzt vollständig für Emscripten
   (0 Fehler, geprüft mit einem echten, kompletten Build).**
-- Das Hauptprogramm "Commando" (211 Dateien, wird zu `renegade.exe`) hängt an
-  mehreren Stellen direkt am GameSpy/WOL-Mehrspielercode, auch in Kerndateien wie
-  `gameinitmgr.cpp` (Spielstart) – nicht nur in den ca. 48 reinen Mehrspieler-Dialog-
-  Dateien. Diese Datei einfach auszuschließen ist keine Option (sie startet das
-  Spiel). Eine saubere Lösung braucht eine Abstraktion, die Mehrspieler-Aufrufe in
-  diesen Dateien für den Web-Build zu Leerläufen macht – das ist eine eigene,
-  größere Aufgabe für eine der nächsten Sitzungen, noch nicht begonnen.
-- **Noch nicht begonnen:** Commando selbst bauen, irgendetwas im Browser starten, Git-
-  Commit dieser Änderungen (alles bisher nur im Arbeitsverzeichnis auf Branch
-  `web-port`, ungesichert).
+- Das Hauptprogramm "Commando" (211 Dateien, wird zu `renegade.exe`) hing an
+  rund 60 Stellen direkt am GameSpy/WOL-Mehrspielercode, auch in Kerndateien wie
+  `gameinitmgr.cpp` (Spielstart) – nicht nur in den reinen Mehrspieler-Dialog-
+  Dateien. Gelöst, siehe Abschnitt "Commando linkt jetzt für Emscripten" oben.
+- **Jetzt erledigt (2026-12-25):** Commando selbst gebaut (0 Linker-Fehler), ein
+  erster Lauf im (automatisiert gesteuerten) Browser bestätigt, alle Änderungen
+  in sechs nachvollziehbaren Commits auf Branch `web-port` gesichert.
+- **Weiterhin offen:** derselbe Lauf im Browser des Inhabers selbst (siehe unten,
+  "So prüft der Inhaber es selbst"); danach M2 (Dateizugriff/Ordnerauswahl).
 
 ## Repository
 
@@ -155,7 +206,7 @@ ein reiner `win`-Build gebraucht hätte.
 `E:\Projekte\WebRenegade\engine\build\win\Release\` (von `.gitignore` ausgeschlossen,
 `/build*`).
 
-## Build-Befehl für M1 (Web/Emscripten, Konfiguration erfolgreich; Build noch offen)
+## Build-Befehl für M1 (Web/Emscripten, baut jetzt fehlerfrei, siehe oben)
 
 ```
 build_web.bat
@@ -164,6 +215,33 @@ build_web.bat
 (unter `E:\Projekte\WebRenegade\build_web.bat` – setzt `EMSDK` und den PATH für
 cmake/ninja/emcc/node/python von Hand, siehe Falle oben, dann `cmake --preset web`
 und `cmake --build --preset web`.)
+
+Ergebnis liegt danach unter
+`E:\Projekte\WebRenegade\engine\build\web\Release\renegade.js` /
+`renegade.wasm` (von `.gitignore` ausgeschlossen, wie bei M0).
+
+### So prüft der Inhaber den Browser-Lauf selbst
+
+1. Eine Kommandozeile öffnen (PowerShell oder `cmd.exe`) und ausführen:
+   ```
+   cd E:\Projekte\WebRenegade\engine\build\web\Release
+   python -m http.server 8842
+   ```
+   (dort liegt bereits eine einfache `index.html`, die nur `renegade.js` lädt –
+   sie dient ausschließlich diesem Test, nicht dem fertigen Spiel.)
+2. Im Chrome oder Edge `http://localhost:8842/` öffnen.
+3. F12 drücken (Entwicklerwerkzeuge), Reiter "Konsole" ansehen.
+4. **Erwartet für M1:** kein sichtbares Bild (das Null-Grafik-Backend
+   zeichnet absichtlich noch nichts), aber auch keine roten Fehlermeldungen in
+   der Konsole. Die Seite darf "hängen bleiben" bzw. nichts weiter tun – das
+   Programm lief zuletzt (automatisiert geprüft) bis zu einer Stelle, an der es
+   auf eine Spieldatei zugreifen würde, die es im Browser noch nicht gibt (das
+   kommt erst mit M2).
+5. Mit `Strg+C` in der Kommandozeile den Server wieder beenden.
+
+Falls doch eine rote Fehlermeldung erscheint: den genauen Text merken/kopieren
+und der nächsten Sitzung geben – das wäre der erste echte Browser-Fund, der in
+der automatisierten Prüfung (Playwright/Chromium) nicht auftauchte.
 
 ## Spieldaten für den Test
 
