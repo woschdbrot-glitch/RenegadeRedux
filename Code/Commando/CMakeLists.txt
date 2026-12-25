@@ -438,12 +438,16 @@ set(COMMANDO_SRC
 add_library(commando INTERFACE)
 
 target_link_libraries(commando INTERFACE
-    winmm
-    wsock32
-    version
     wwcommon
-    bandtest
 )
+if(WIN32)
+    target_link_libraries(commando INTERFACE
+        winmm
+        wsock32
+        version
+        bandtest
+    )
+endif()
 
 set(W3D_GROUP_LIBS
     wwdebug
@@ -453,7 +457,6 @@ set(W3D_GROUP_LIBS
     wwutil
     wwmath
     wwnet
-    wwonline
     wwsaveload
     wwtranslatedb
     wwui
@@ -463,6 +466,9 @@ set(W3D_GROUP_LIBS
     wwphys
     combat
 )
+if(TARGET wwonline)
+    list(APPEND W3D_GROUP_LIBS wwonline)
+endif()
 
 if(CMAKE_LINK_GROUP_USING_RESCAN_SUPPORTED OR CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
     target_link_libraries(commando INTERFACE "$<LINK_GROUP:RESCAN,${W3D_GROUP_LIBS}>")
@@ -479,6 +485,83 @@ if(WIN32)
         ../WOLBrowser/WOLBrowser_i.c
         ../wolapi/WOLAPI_i.c
     )
+endif()
+
+if(EMSCRIPTEN)
+    # Multiplayer (GameSpy/WOL matchmaking, LAN, client-server network packets) is
+    # milestone M7, after the single-player campaign; GameSpy itself does not even
+    # compile for this platform (W3D_BUILD_OPTION_GAMESPY, see top-level CMakeLists.txt).
+    # None of this is needed to reach M1's goal (engine starts, first file access).
+    list(REMOVE_ITEM COMMANDO_SRC
+        wolgmode.cpp
+        AutoStart.cpp
+        bandwidthcheck.cpp
+        FirewallWait.cpp
+        GameResSend.cpp
+        WOLBuddyMgr.cpp
+        WOLChatMgr.cpp
+        WOLDiags.cpp
+        WOLGameInfo.cpp
+        WOLJoinGame.cpp
+        wollocalemgr.cpp
+        WOLLoginProfile.cpp
+        WOLLogonMgr.cpp
+        WOLQuickMatch.cpp
+        chatshre.cpp
+        slavemaster.cpp
+        NAT.cpp
+        nataddr.cpp
+        natsock.cpp
+        natter.cpp
+        netgraphs.cpp
+        dlgcncbattleinfo.cpp
+        dlgcncserverinfo.cpp
+        dlgcncteaminfo.cpp
+        dlgcncwinscreen.cpp
+        DlgDownload.cpp
+        DlgMPConnect.cpp
+        DlgMPConnectionRefused.cpp
+        dlgmpingamechat.cpp
+        dlgmpingameteamchat.cpp
+        dlgmplangamelist.cpp
+        dlgmplanhostoptions.cpp
+        dlgmpslaveservers.cpp
+        DlgMPTeamSelect.cpp
+        dlgmpwoladdbuddy.cpp
+        dlgmpwoladdignoreentry.cpp
+        dlgmpwolautologinprompt.cpp
+        dlgmpwolbuddies.cpp
+        dlgmpwolbuddylistpopup.cpp
+        dlgmpwolchat.cpp
+        dlgmpwoldeletebuddy.cpp
+        dlgmpwoldeleteignoreentry.cpp
+        dlgmpwolgamelist.cpp
+        dlgmpwolgoodies.cpp
+        dlgmpwolignorelist.cpp
+        dlgmpwolinvitation.cpp
+        dlgmpwollocalenag.cpp
+        dlgmpwolmain.cpp
+        dlgmpwolmotd.cpp
+        dlgmpwolpagebuddy.cpp
+        dlgmpwolpagereply.cpp
+        dlgmpwolquickmatchoptions.cpp
+        dlgmultiplayoptions.cpp
+        DlgQuickmatch.cpp
+        dlgserversaveload.cpp
+        DlgWOLAutoStart.cpp
+        DlgWOLLogon.cpp
+        DlgWOLSettings.cpp
+        DlgWOLWait.cpp
+        WebBrowser.cpp
+        AnnounceEvent.cpp
+        CDKeyAuth.cpp
+        gamespycschallengeresponseevent.cpp
+        GameSpy_QnR.cpp
+        gamespyadmin.cpp
+        GameSpyBanList.cpp
+        ConsoleMode.cpp
+    )
+    list(APPEND COMMANDO_SRC slavemaster_stub.cpp GameSpy_QnR_stub.cpp ConsoleMode_stub.cpp gamespyadmin_stub.cpp AutoStart_stub.cpp bandwidthcheck_stub.cpp)
 endif()
 
 # Targets to build.
