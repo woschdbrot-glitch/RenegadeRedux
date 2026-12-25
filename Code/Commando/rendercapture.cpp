@@ -1061,6 +1061,7 @@ void RenderCaptureClass::Think(void)
 						}
 					}
 					// OPENW3D_CAPTURE_MENU_KEY="frame vk": a key press for the menus (27 = Escape), as WM_KEYDOWN delivers it.
+#ifdef _WIN32
 					if (const char *key = getenv("OPENW3D_CAPTURE_MENU_KEY")) {
 						int at = 0, vk = 0;
 						if (sscanf(key, "%d %d", &at, &vk) == 2 && StateFrames == at) {
@@ -1069,6 +1070,7 @@ void RenderCaptureClass::Think(void)
 							Manifest.push_back("menu key " + std::to_string(vk) + " at " + std::to_string(StateFrames));
 						}
 					}
+#endif // _WIN32; this capture-testing key simulation posts a real Win32 window message.
 					if (StateFrames >= start + taken * step) {
 						char name[32];
 						snprintf(name, sizeof(name), "seq_%03d.tga", taken);

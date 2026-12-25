@@ -64,6 +64,7 @@ const LanguageInfo *Find (int id)
 
 const LanguageInfo *Find_Installed (void)
 {
+#ifdef _WIN32
 	DWORD value = 0, size = sizeof (value), type = 0;
 	HKEY key = nullptr;
 	if (::RegOpenKeyExA (HKEY_LOCAL_MACHINE, "SOFTWARE\\Westwood\\Renegade", 0, KEY_READ | KEY_WOW64_32KEY, &key) != ERROR_SUCCESS) {
@@ -78,6 +79,8 @@ const LanguageInfo *Find_Installed (void)
 			}
 		}
 	}
+#endif
+	// No previous Windows registry install to read a saved language from on this platform.
 	return nullptr;
 }
 

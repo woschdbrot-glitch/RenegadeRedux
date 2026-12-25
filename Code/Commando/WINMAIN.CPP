@@ -103,6 +103,7 @@
 #include	<crtdbg.h>
 #endif //_DEBUG
 #include <iostream>
+#include <filesystem>
 #include "singletoninstancekeeper.h"
 #include "packetmgr.h"
 #include "ProcessManager.h"
@@ -121,7 +122,9 @@ extern "C"
 //	Local functions
 //----------------------------------------------------------------------------
 static BOOL Create_Main_Window(void);
+#ifdef _WIN32
 LRESULT CALLBACK Main_Window_Proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+#endif
 void On_Focus_Loss(void);
 void On_Focus_Restore(void);
 int Start_Application( void );
@@ -129,7 +132,7 @@ bool Set_Working_Directory(void);
 
 //#include "packet.h"
 
-#if 1 //ndef _MSC_VER
+#if defined(_WIN32) && 1 //ndef _MSC_VER
 int Top_Level_Exception_Filter(EXCEPTION_POINTERS *e_info)
 {
 	return(Exception_Handler(e_info->ExceptionRecord->ExceptionCode, e_info));
@@ -423,6 +426,7 @@ int Start_Application(void)
 		//
 		// TEMP Dev code - check the working folder is correct!
 		//
+#ifdef _WIN32
 		char tmp_buffer[256];
 		char* tmp_ptr;
 		if (!SearchPathA(
@@ -435,6 +439,12 @@ int Start_Application(void)
 			::Show_Message_Box(MESSAGEBOX_BUTTONS_OK | MESSAGEBOX_SEVERITY_ERROR, "Invalid working folder", "Set working folder and try again...");
 			return 0;
 		}
+#else
+		if (!std::filesystem::exists("data/always.dat")) {
+			::Show_Message_Box(MESSAGEBOX_BUTTONS_OK | MESSAGEBOX_SEVERITY_ERROR, "Invalid working folder", "Set working folder and try again...");
+			return 0;
+		}
+#endif
 
 		/*
 		** Only do these checks if this isn't an auto-restart. If we are restarting then we must have run once OK already. Right?
@@ -470,7 +480,7 @@ int Start_Application(void)
 		** to prevent the compiler generating additional stack unwinding code.
 		*/
 		__try {
-#else
+#elif defined(_WIN32)
 		SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER) &Top_Level_Exception_Filter);
 #endif
 			WWDEBUG_SAY(("Game_Main_Loop\n"));
@@ -482,7 +492,7 @@ int Start_Application(void)
 		/*
 		** Set the exception filter to use on shutdown.
 		*/
-#else
+#elif defined(_WIN32)
 		SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER) &Top_Level_Exception_Filter);
 #endif
 #ifdef WWDEBUG
@@ -496,6 +506,7 @@ int Start_Application(void)
 	return exitCode;
 }
 
+#ifdef _WIN32
 /***********************************************************************************************
  * Main_Window_Proc -- Windows Proc for the main game window                                   *
  *                                                                                             *
@@ -682,6 +693,7 @@ LRESULT CALLBACK Main_Window_Proc( HWND hwnd, UINT message, WPARAM wParam, LPARA
 
 	return DefWindowProc(hwnd, message, wParam, lParam);
 }
+#endif // _WIN32
 
 
 /***********************************************************************************************

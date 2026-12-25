@@ -36,6 +36,7 @@
 
 
 #include "dlgloadspgame.h"
+#include <cstdio>
 #include "listctrl.h"
 #include "renegadedialog.h"
 #include "gamedata.h"
@@ -716,7 +717,7 @@ LoadSPGameMenuClass::Delete_Game (bool prompt)
 					//
 					//	Delete the file and remove its entry from the list
 					//
-					if (::DeleteFileA (filename) != 0) {
+					if (::remove (filename.Peek_Buffer ()) == 0) {
 						list_ctrl->Delete_Entry (item_index);
 					}
 				}

@@ -32,7 +32,9 @@
 
 #include "cominit.h"
 
+#ifdef _WIN32
 #include <objbase.h>
+#endif
 
 //#include "utility.h"
 
@@ -47,12 +49,15 @@ cComInit::cComInit
 	void
 )
 {
+	// COM is Windows-only; there is nothing to initialize on this platform.
+#ifdef _WIN32
 	HRESULT hres = ::CoInitialize(nullptr);
 	if (!SUCCEEDED(hres))
 	{
 		::MessageBoxA(nullptr, "Unable to initialize COM.", "Error:", MB_OK | MB_ICONERROR);
 		::exit(0);
 	}
+#endif
 }
 
 //---------------------------------------------------------------------------
@@ -61,7 +66,9 @@ cComInit::~cComInit
 	void
 )
 {
+#ifdef _WIN32
 	::CoUninitialize();
+#endif
 }
 
 //---------------------------------------------------------------------------

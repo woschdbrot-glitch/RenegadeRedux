@@ -79,8 +79,12 @@
 #include "dx8caps.h"
 #include "registry.h"
 #include "specialbuilds.h"
+#ifdef _WIN32
 #include <windows.h>
 #include <lmcons.h>	// UNLEN
+#else
+#include "win.h"
+#endif
 extern SimpleFileFactoryClass RenegadeBaseFileFactory;
 
 #define	SYSTEM_INFO_LOG_DISABLE "SystemInfoLogDisable"
@@ -266,6 +270,7 @@ public:
 
 	void Thread_Function() override
 	{
+#ifdef _WIN32
 		DWORD written;
 		HANDLE file = CreateFileA(Filename, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
 				FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -275,6 +280,7 @@ public:
 			WriteFile(file, String, static_cast<DWORD>(message_length), &written, nullptr);
 			CloseHandle(file);
 		}
+#endif // _WIN32; this writes to Westwood's own (long-gone) internal network share.
 	}
 } SysInfoCopyThread;
 
@@ -327,8 +333,10 @@ static void Log_System_Information()
 	string+=tmp;
 
 	// Write log to network folder
+#ifdef _WIN32
 	DWORD written;
 	HANDLE file;
+#endif
 
 #ifdef WWDEBUG
 	RegistryClass registry( APPLICATION_SUB_KEY_NAME_DEBUG );
@@ -353,6 +361,7 @@ static void Log_System_Information()
 #endif
 
 	// Write log to local work folder
+#ifdef _WIN32
 	file = CreateFileA("sysinfo.txt", GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
 			FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (INVALID_HANDLE_VALUE != file) {
@@ -361,6 +370,12 @@ static void Log_System_Information()
 		WriteFile(file, string, static_cast<DWORD>(log_length), &written, nullptr);
 		CloseHandle(file);
 	}
+#else
+	if (FILE *f = fopen("sysinfo.txt", "wb")) {
+		fwrite(string.Peek_Buffer(), 1, ::strlen(string), f);
+		fclose(f);
+	}
+#endif
 }
 
 
@@ -456,7 +471,9 @@ void Game_Shutdown(void)
 	DebugManager::Save_Registry_Settings( APPLICATION_SUB_KEY_NAME_DEBUG );
 	DebugManager::Shutdown();
 
+#ifdef _WIN32
 	WSA_CHECK(WSACleanup());
+#endif // _WIN32; sockets need no cleanup call on POSIX.
 
 	/*
 	** Remove any old file factories still lying around.

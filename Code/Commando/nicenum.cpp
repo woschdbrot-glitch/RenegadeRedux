@@ -50,6 +50,7 @@ cNicEnum::Init
 {
 	WWDEBUG_SAY(("cNicEnum::Init\n"));
 
+#ifdef _WIN32
 	WSADATA wsa_data;
 	int startup_rc = ::WSAStartup(MAKEWORD(1, 1), &wsa_data);
 	if (startup_rc != 0)
@@ -57,6 +58,7 @@ cNicEnum::Init
 		WWDEBUG_SAY(("  WSAStartup failed!\n"));
 		return;
 	}
+#endif // _WIN32; sockets need no startup call on POSIX.
 
 	//
 	// Retrieve list of nic's
@@ -248,8 +250,10 @@ cNicEnum::Init
 		(unsigned int) cUserOptions::PreferredGameSpyNic.Get(),
 		cNetUtil::Address_To_String(cUserOptions::PreferredGameSpyNic.Get())));
 
+#ifdef _WIN32
 	[[maybe_unused]] int cleanup_rc = ::WSACleanup();
 	WWASSERT(cleanup_rc != SOCKET_ERROR);
+#endif
 }
 
 //---------------------------------------------------------------------------
@@ -276,7 +280,7 @@ cNicEnum::Enumerate_Nics
 	// Resolve hostname for local adapter addresses.
 	// This does a DNS lookup (name resolution)
 	//
-	LPHOSTENT p_hostent = ::gethostbyname(local_host_name);
+	struct hostent * p_hostent = ::gethostbyname(local_host_name);
 	if (p_hostent == nullptr)
 	{
 		DIE;
@@ -333,6 +337,7 @@ cNicEnum::Init
 {
 	WWDEBUG_SAY(("cNicEnum::Init\n"));
 
+#ifdef _WIN32
 	WSADATA wsa_data;
 	int startup_rc = ::WSAStartup(MAKEWORD(1, 1), &wsa_data);
 	if (startup_rc != 0)
@@ -340,6 +345,7 @@ cNicEnum::Init
 		WWDEBUG_SAY(("  WSAStartup failed!\n"));
 		return;
 	}
+#endif // _WIN32; sockets need no startup call on POSIX.
 
 	//
 	// Retrieve list of nic's

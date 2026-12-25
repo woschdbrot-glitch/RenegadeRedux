@@ -142,7 +142,9 @@ static bool Quit_If_Device_Lost(void)
 		StringClass message;
 		WideStringClass text(Local_Text(U_CHAR("The graphics driver was reset. Please start the game again.")));
 		text.Convert_To(message);
+#ifdef _WIN32
 		::ShowWindow(MainWindow, SW_MINIMIZE);	// the message must not be behind the game
+#endif
 		::Show_Message_Box(MESSAGEBOX_BUTTONS_OK | MESSAGEBOX_SEVERITY_ERROR, message, "Renegade");
 	}
 	Stop_Main_Loop(EXIT_FAILURE);

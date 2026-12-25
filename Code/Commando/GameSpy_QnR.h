@@ -23,7 +23,9 @@
 /********
 INCLUDES
 ********/
+#ifdef _WIN32
 #include <gamespy/qr/gqueryreporting.h>
+#endif
 #include <wwlib/widestring.h>
 #include "trim.h"
 
@@ -39,7 +41,9 @@ protected:
 	bool m_GSInit;
 	bool m_GSEnabled;
 	bool m_Offline; // true when no master/heartbeat servers are available
+#ifdef _WIN32
 	qr_t query_reporting_rec;
+#endif
 	void DoGameStuff(void);
 	bool Append_InfoKey_Pair(char *outbuf, int maxlen, const char *key, const char *value);
 	bool Append_InfoKey_Pair(char *outbuf, int maxlen, const char *key, const StringClass &value);

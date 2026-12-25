@@ -36,7 +36,9 @@
 #include "wwdebug.h"
 
 #include <windows.h>
+#ifdef _WIN32
 #include <commctrl.h>
+#endif
 
 static const DialogResourceControl controls_IDD_MENU_OPTIONS[] = {
 	{ CONTROL_BUTTON,    149,  56, 132,  21, IDC_MENU_CONTROLS_BUTTON, WS_VISIBLE|BS_LEFT|WS_TABSTOP|WS_CHILD|BS_FLAT|BS_PUSHBUTTON, U_CHAR("IDS_MENU_TEXT046") },

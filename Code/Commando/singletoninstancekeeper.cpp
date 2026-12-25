@@ -77,6 +77,7 @@ SingletonInstanceKeeperClass::SingletonInstanceKeeperClass (void)	:
 //////////////////////////////////////////////////////////////////////
 SingletonInstanceKeeperClass::~SingletonInstanceKeeperClass (void)
 {
+#ifdef _WIN32
 	if (AppMutex != nullptr) {
 		::CloseHandle (AppMutex);
 	}
@@ -84,6 +85,7 @@ SingletonInstanceKeeperClass::~SingletonInstanceKeeperClass (void)
 	if (AutoPlayMutex != nullptr) {
 		::CloseHandle (AutoPlayMutex);
 	}
+#endif
 
 	return;
 }
@@ -94,6 +96,7 @@ SingletonInstanceKeeperClass::~SingletonInstanceKeeperClass (void)
 //	Verify_Safe_To_Execute
 //
 //////////////////////////////////////////////////////////////////////
+#ifdef _WIN32
 bool
 SingletonInstanceKeeperClass::Verify_Safe_To_Execute (void)
 {
@@ -181,6 +184,15 @@ SingletonInstanceKeeperClass::Verify_Safe_To_Execute (void)
 
 	return retval;
 }
+#else
+bool
+SingletonInstanceKeeperClass::Verify_Safe_To_Execute (void)
+{
+	// A named OS mutex (and the old CD-AutoPlay it coordinates with) has no equivalent in a
+	// browser tab; nothing here stops two tabs running the game at once yet.
+	return true;
+}
+#endif // _WIN32
 
 
 

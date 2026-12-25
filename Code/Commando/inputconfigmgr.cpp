@@ -46,6 +46,7 @@
 #include "translatedb.h"
 #include "string_ids.h"
 #include "slavemaster.h"
+#include <cstdio>
 
 
 ////////////////////////////////////////////////////////////////
@@ -258,7 +259,7 @@ InputConfigMgrClass::Delete_Configuration (int index)
 	//
 	//	Delete the configuration file
 	//
-	::DeleteFileA (full_path);
+	::remove (full_path.Peek_Buffer());
 
 	//
 	//	Now remove this entry from the list

@@ -683,6 +683,7 @@ void ServerSettingsClass::Encrypt_Serial(StringClass serial_in, StringClass &ser
 	/*
 	** See if the key file is available. If not, don't bother encrypting.
 	*/
+#ifdef _WIN32
 	HANDLE handle = CreateFileA ("woldata.key", GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
 	if (handle == INVALID_HANDLE_VALUE) {
 		delete [] s;
@@ -699,6 +700,24 @@ void ServerSettingsClass::Encrypt_Serial(StringClass serial_in, StringClass &ser
 		serial_out = serial_in;
 		return;
 	}
+#else
+	FILE *handle = fopen("woldata.key", "rb");
+	if (handle == nullptr) {
+		delete [] s;
+		serial_out = serial_in;
+		return;
+	}
+
+	bytesread = (DWORD)fread(stringbuffer, 1, sizeof (stringbuffer), handle);
+	if (bytesread != sizeof (stringbuffer)) {
+		WWDEBUG_SAY(("Unable to read serial encryption key file\n"));
+		fclose(handle);
+		delete [] s;
+		serial_out = serial_in;
+		return;
+	}
+	fclose(handle);
+#endif
 
 	int sign = encrypt ? 1 : -1;
 

@@ -231,7 +231,9 @@ void DlgWebPage::End_Dialog(void)
 	{
 	DirectInput::Acquire();
 	DialogBaseClass::End_Dialog();
+#ifdef _WIN32
 	SetFocus(MainWindow);
+#endif
 	}
 
 

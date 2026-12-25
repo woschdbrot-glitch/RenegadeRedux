@@ -204,6 +204,7 @@ static void Fill_Resolution_Combo (ComboBoxCtrlClass *combo, int cur_width, int 
 	const bool borderless = (mode == DX8Wrapper::DISPLAY_MODE_BORDERLESS);
 
 	// The monitor the game window is on.
+#ifdef _WIN32
 	int monitor_w = ::GetSystemMetrics (SM_CXSCREEN);
 	int monitor_h = ::GetSystemMetrics (SM_CYSCREEN);
 	MONITORINFO info = { sizeof (MONITORINFO) };
@@ -211,6 +212,12 @@ static void Fill_Resolution_Combo (ComboBoxCtrlClass *combo, int cur_width, int 
 		monitor_w = info.rcMonitor.right - info.rcMonitor.left;
 		monitor_h = info.rcMonitor.bottom - info.rcMonitor.top;
 	}
+#else
+	// No real window/display yet on this platform (SDL3 wiring is milestone M3/M4, see
+	// CLAUDE.md); use a common desktop size as a placeholder so resolutions can still be listed.
+	int monitor_w = 1920;
+	int monitor_h = 1080;
+#endif
 	const bool any_size = borderless;	// borderless scales whatever it renders (letterboxed)
 	auto fits = [&] (int w, int h) {
 		if (any_size) {

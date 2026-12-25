@@ -36,6 +36,7 @@
 
 
 #include "dlgsavegame.h"
+#include <cstdio>
 #include "listctrl.h"
 #include "renegadedialog.h"
 #include "gamedata.h"
@@ -505,7 +506,7 @@ SaveGameMenuClass::Delete_Game (bool prompt)
 				//
 				//	Delete the file and remove its entry from the list
 				//
-				if (::DeleteFileA (full_path) != 0) {
+				if (::remove (full_path.Peek_Buffer ()) == 0) {
 					list_ctrl->Delete_Entry (item_index);
 					Update_Text_Field ();
 					Update_Button_State ();
@@ -722,6 +723,7 @@ SaveGameMenuClass::Check_HD_Space (void)
 {
 	bool retval = true;
 
+#ifdef _WIN32
 	ULARGE_INTEGER freebytecount;		// Free bytes on disk available to caller (caller may not have access to entire disk).
 	ULARGE_INTEGER totalbytecount;	// Total bytes on disk.
 	StringClass		kernelpathname;
@@ -744,6 +746,9 @@ SaveGameMenuClass::Check_HD_Space (void)
 		DlgMsgBox::DoDialog (IDS_MENU_SAVE_NO_DISK_SPACE_TITLE, IDS_MENU_SAVE_NO_DISK_SPACE_MSG);
 		retval = false;
 	}
+#endif
+	// No simple free-space query on this platform's save storage yet (OPFS access is
+	// milestone M2, see CLAUDE.md); assume there is room until that lands.
 
 	return retval;
 }
