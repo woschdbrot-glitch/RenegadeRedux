@@ -37,6 +37,7 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   Auf schwächeren Karten nicht gemessen.
 - Das Optionsmenü graut aus, was der jeweilige Renderer nicht kann (`Rhi_Supports_*`). Noch ohne Wirkung, aber wählbar:
   HD textures, Headphone 3D audio, Room reverb.
+- Punkte 1 bis 3 vom Inhaber in Firefox bestätigt. **Pause auf seinen Wunsch; weiter geht es mit Punkt 4.**
 - Offen: Punkte 4 bis 7 (Schatten/SSAO; Wasser, Partikel, Wetter, Gras, Bäume; HD-Texturen; Nebel, Reflexionen, Upscaling).
 
 **M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
