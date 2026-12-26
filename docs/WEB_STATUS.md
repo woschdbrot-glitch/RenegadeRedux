@@ -20,7 +20,9 @@ Ordnerauswahl im Browser, Kopie in OPFS, Zugriff aus einem Worker; Abnahme ist,
 dass die Engine die MIX-Archive des Inhabers liest und ein Level ohne Bild
 lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
 
-**M4 (Spielbar) – in Arbeit seit 2026-12-26.** Ziel: Eingabe, Ton, Speichern; Abnahme:
+**M5 (Moderne Grafik) – in Arbeit seit 2026-12-26.** Abnahme: Vergleichsbilder und Bildrate je Effekt.
+
+**M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
 Mission 1 von Anfang bis Ende im Browser.
 - **Erledigt: Steuerung.** Die Maus wird im Level gehalten (Pointer Lock, `Update_Mouse_Lock`
   in `sdlevents.cpp`, Browserteil in `Commando/web/mouselock.cpp`) und in Menüs freigegeben.
@@ -45,7 +47,7 @@ Mission 1 von Anfang bis Ende im Browser.
   nach einem Import zählt der Zeitpunkt des Imports. Der Browser darf OPFS bei knapper Festplatte
   leeren (`navigator.storage.persist()` wird nicht angefragt, Firefox fragt dafür nach).
 - Der Inhaber hat Ton und Speichern am 2026-12-26 in Firefox bestätigt ("funktioniert").
-- **Offen:** Mission 1 von Anfang bis Ende durchspielen (Abnahme durch den Inhaber). Videos fehlen (Bink).
+- Videos fehlen (Bink), das gehört zu M6.
 
 **M3 (Erstes Bild) – abgenommen am 2026-12-26** (der Inhaber hat auch das Tutorial
 gestartet). Ziel: WebGPU-Backend mit Fixed-Function-Shader; Abnahme: Hauptmenü sichtbar und
