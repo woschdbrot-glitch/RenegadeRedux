@@ -95,6 +95,13 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
     jetzt in `whole_libs` (`Code/Commando/CMakeLists.txt`). Dadurch fehlten auch die Motorkurven der Fahrzeuge, die mit einer
     Ersatzkurve fuhren. Geprüft: M05 in Chromium und Firefox, alle übrigen Missionen starten (Chromium), Windows-Bau und 7 Tests.
     Nicht geprüft: Fahrgefühl der Fahrzeuge, das Zersplittern im Bild. C&C_Islands ist etwas anderes (Übungsspiel, siehe unten bei M2).
+  - **Alle Einzelspieler-Missionen auf der Seite (2026-12-26).** Die Seite kopiert jetzt auch M02 bis M11 (rund 235 MB mehr im
+    Browser-Speicher, der Ordner muss dafür einmal neu gewählt werden) und hat oben die Auswahl "Mission starten…". Missionsdateien
+    liest die Engine stückweise (1-MB-Blöcke, höchstens 64 im Speicher, `addFileReadInPieces` in `shell.html`), nur Always.dat usw.
+    liegen ganz im Arbeitsspeicher. Geprüft in Firefox und Chromium: alle 13 Dateien bytegleich mit dem Original; Kampagne vom Auftakt
+    bis nach Mission 11 mit künstlich ausgelöstem Missionserfolg, ohne Fehler, Speicher der Engine bleibt bei 155 MB. In Firefox:
+    Auswahl, Speichern in M02, Seite neu laden, Spielstand laden. Nicht geprüft: Missionen wirklich durchspielen, Ruckler beim
+    Nachladen während des Spiels. Zwischenfilme fehlen (Bink), sie werden übersprungen.
   - Noch offen in Punkt 5: beleuchteter Rauch.
 - Vorgemerkt auf seinen Wunsch: die Schatten in einem späteren Schritt noch einmal verschönern (was genau, dann mit ihm klären).
 - Offen: Rest von Punkt 5 sowie Punkte 6 und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
@@ -275,8 +282,7 @@ unverändert über den echten Code):
   Hauptthread. Vorschlag: erst angehen, wenn die 2 Sekunden Ladepause stören.
 - Übungsspiele (Skirmish) stürzen beim Start ab: `cGameDataSkirmish::
   Save_To_Server_Config` findet seine Konfigurationsdatei nicht.
-- Die Seite kopiert nur Tutorial, `M13.mix` und `M01.mix`; andere Missionen brauchen ihre
-  Datei in `DATA_FILES` (`shell.html`).
+- Mehrspielerkarten kopiert die Seite nicht (nur `DATA_FILES` und `LEVELS` in `shell.html`).
 
 **Fehlersuche mit Zeilennummern:** `cmake --build build/web --config
 RelWithDebInfo --target renegade` (Umgebung wie in `build_web.bat`), dann die

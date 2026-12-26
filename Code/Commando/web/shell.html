@@ -33,6 +33,7 @@
 	body { font-family: sans-serif; background: #111; color: #ddd; display: flex; flex-direction: column; }
 	#bar { flex: none; font-size: 0.8em; padding: 0.4em 1em; background: #222; }
 	#bar a { color: #9cf; margin-left: 1em; }
+	#level { font-size: 1em; margin-left: 1em; background: #333; color: #9cf; border: 1px solid #555; }
 	#saveError { margin-left: 1em; }
 	#panel { flex: 1; overflow: auto; padding: 1em 2em; }
 	#stage { flex: 1; min-height: 0; overflow: hidden; display: none; position: relative; background: #000; }
@@ -44,7 +45,7 @@
 </head>
 <body>
 <div id="bar"><span id="running">Test</span>
-<a href="?">Hauptmenü</a><a href="?level=M01.mix">Level M01</a><a href="#" id="toggle">Protokoll</a>
+<a href="?">Hauptmenü</a><select id="level"></select><a href="#" id="toggle">Protokoll</a>
 <a href="#" id="exportSaves">Spielstände herunterladen</a><a href="#" id="importSaves">Spielstände einspielen</a>
 <input id="importInput" type="file" accept=".json" style="display:none"><span id="saveError" class="error"></span></div>
 <div id="panel">
@@ -60,13 +61,18 @@ der Ordner &bdquo;Data&ldquo; liegt). Die Daten werden in den privaten Browser-S
 <script>
 "use strict";
 
-// The exact files the web build needs for this milestone's test: the shared asset archives
-// plus the tutorial and the first two missions (the campaign starts with M13). Not the whole
-// 1.3 GB install - see docs/WEB_STATUS.md for why.
-const DATA_FILES = ["Always.dat", "Always.dbs", "Always2.dat", "stylemgr.ini", "M00_Tutorial.mix", "M13.mix", "M01.mix"];
+// The files the web build needs: the shared asset archives, which go into memory as a whole, and the
+// single player levels, which the engine reads in pieces (addFileReadInPieces). Not the multiplayer maps.
+const DATA_FILES = ["Always.dat", "Always.dbs", "Always2.dat", "stylemgr.ini"];
+const LEVELS = {	// in the order of the campaign, which starts with M13
+	"M00_Tutorial.mix": "Tutorial", "M13.mix": "Auftakt (M13)", "M01.mix": "Mission 1", "M02.mix": "Mission 2",
+	"M03.mix": "Mission 3", "M04.mix": "Mission 4", "M05.mix": "Mission 5", "M06.mix": "Mission 6", "M07.mix": "Mission 7",
+	"M08.mix": "Mission 8", "M09.mix": "Mission 9", "M10.mix": "Mission 10", "M11.mix": "Mission 11",
+};
+const LEVEL_FILES = Object.keys(LEVELS);
 // The game's fonts lie next to the Data folder.
 const FONT_FILES = ["54251___.TTF", "ARI_____.TTF"];
-const NEEDED_FILES = DATA_FILES.concat(FONT_FILES);
+const NEEDED_FILES = DATA_FILES.concat(LEVEL_FILES, FONT_FILES);
 
 const statusEl = document.getElementById("status");
 const pickerButton = document.getElementById("picker");
@@ -99,19 +105,20 @@ async function findEntryCaseInsensitive(dirHandle, wantedName) {
 	return null;
 }
 
-async function opfsHasAllFiles() {
+async function missingFiles() {
 	let dataDir;
 	try {
 		dataDir = await getOpfsDataDir(false);
 	} catch (e) {
-		return false;
+		return NEEDED_FILES;
 	}
+	const missing = [];
 	for (const name of NEEDED_FILES) {
 		if (!(await findEntryCaseInsensitive(dataDir, name))) {
-			return false;
+			missing.push(name);
 		}
 	}
-	return true;
+	return missing;
 }
 
 // Streams straight from the picked source file into its OPFS copy, so the browser doesn't need
@@ -190,7 +197,69 @@ async function pickFolderAndCopyToOpfs() {
 	}
 }
 
-// Reads each needed file out of OPFS and into the engine's own virtual filesystem (MEMFS),
+// The engine reads its files without waiting, but the browser hands out the contents of an OPFS file only
+// later. The one exception is a synchronous request to a blob URL, so the levels are read that way, a block
+// at a time, and only the blocks used last are kept.
+const BLOCK_SIZE = 1024 * 1024;
+const MAX_BLOCKS = 64;
+const blocks = new Map();		// "M01.mix:3": Uint8Array, the one used last at the end
+
+function readBlock(name, file, index) {
+	const key = name + ":" + index;
+	let bytes = blocks.get(key);
+	if (bytes) {
+		blocks.delete(key);
+	} else {
+		const part = file.slice(index * BLOCK_SIZE, (index + 1) * BLOCK_SIZE);
+		// Such a request returns only text: one character per byte with this charset. The extra byte in front
+		// keeps the browser from taking the first bytes for a byte order mark, which would change the charset.
+		const url = URL.createObjectURL(new Blob([" ", part]));
+		let text = "";
+		try {
+			const request = new XMLHttpRequest();
+			request.open("GET", url, false);
+			request.overrideMimeType("text/plain; charset=x-user-defined");
+			request.send();
+			text = request.responseText;
+		} finally {
+			URL.revokeObjectURL(url);
+		}
+		if (text.length !== part.size + 1) {
+			throw new Error(name + " lässt sich nicht aus dem Browser-Speicher lesen.");
+		}
+		bytes = new Uint8Array(part.size);
+		for (let i = 0; i < bytes.length; i++) {
+			bytes[i] = text.charCodeAt(i + 1);		// 0xF780 + byte above 0x7F, cut to the byte
+		}
+		if (blocks.size >= MAX_BLOCKS) {
+			blocks.delete(blocks.keys().next().value);
+		}
+	}
+	blocks.set(key, bytes);
+	return bytes;
+}
+
+function addFileReadInPieces(path, name, file) {
+	Module.FS.writeFile(path, new Uint8Array(0));
+	const node = Module.FS.lookupPath(path).node;
+	node.usedBytes = file.size;
+	node.stream_ops = {
+		llseek: node.stream_ops.llseek,
+		read: (stream, buffer, offset, length, position) => {
+			const end = Math.min(position + length, file.size);
+			let at = position;
+			while (at < end) {
+				const block = readBlock(name, file, Math.floor(at / BLOCK_SIZE));
+				const piece = block.subarray(at % BLOCK_SIZE, at % BLOCK_SIZE + end - at);
+				buffer.set(piece, offset + at - position);
+				at += piece.length;
+			}
+			return Math.max(at - position, 0);
+		},
+	};
+}
+
+// Puts each needed file from OPFS into the engine's own virtual filesystem (MEMFS),
 // exactly where the engine expects it: under Data/ (Construct_Directory_Structure in init.cpp), fonts beside it.
 async function populateEngineFilesystem() {
 	const opfsDataDir = await getOpfsDataDir(false);
@@ -198,6 +267,10 @@ async function populateEngineFilesystem() {
 	for (const name of NEEDED_FILES) {
 		const handle = await findEntryCaseInsensitive(opfsDataDir, name);
 		const file = await handle.getFile();
+		if (LEVEL_FILES.includes(name)) {
+			addFileReadInPieces("Data/" + name, name, file);
+			continue;
+		}
 		logLine(name + ": lade in die Engine (" + (file.size / (1024 * 1024)).toFixed(1) + " MB)...");
 		const buffer = await file.arrayBuffer();
 		Module.FS.writeFile((FONT_FILES.includes(name) ? "" : "Data/") + name, new Uint8Array(buffer));
@@ -395,6 +468,19 @@ function engineArguments() {
 	return level ? ["--capture-mission", level, "--capture-hand-over"] : [];
 }
 
+// The list of levels in the bar
+const levelEl = document.getElementById("level");
+levelEl.add(new Option("Mission starten…", ""));
+for (const name of LEVEL_FILES) {
+	levelEl.add(new Option(LEVELS[name], name));
+}
+levelEl.onchange = () => {
+	if (levelEl.value) {
+		location.search = "?level=" + levelEl.value;
+	}
+	levelEl.value = "";		// in case the visitor stays after all
+};
+
 // The graphics card. Asking for it takes a moment, which the engine can't wait for itself.
 async function getGraphicsDevice() {
 	if (!navigator.gpu) {
@@ -488,7 +574,8 @@ async function main() {
 		return;
 	}
 
-	if (await opfsHasAllFiles()) {
+	const missing = await missingFiles();
+	if (missing.length === 0) {
 		logLine("Spieldaten schon im Browser-Speicher gefunden.");
 		try {
 			await startEngine();
@@ -499,6 +586,7 @@ async function main() {
 	}
 
 	logLine("Es fehlen noch Spieldaten im Browser-Speicher. Bitte den Hauptordner des Spiels wählen.");
+	logLine("Es fehlen: " + missing.join(", "));
 	pickerButton.style.display = "inline-block";
 	pickerButton.onclick = async () => {
 		pickerButton.disabled = true;
