@@ -961,7 +961,18 @@ bool Game_Init(void)
 	GameModeManager::Add( new LanGameModeClass );
 #ifdef OPENW3D_GAMESPY
 	GameModeManager::Add( new WolGameModeClass );
-#endif // OPENW3D_GAMESPY; WOL matchmaking is milestone M7.
+#else
+	// WOL matchmaking is milestone M7, but the game asks in many places whether this mode is active.
+	class InactiveWolGameModeClass : public GameModeClass {
+	public:
+		const char *Name() override { return "WOL"; }
+		void Init() override {}
+		void Shutdown() override {}
+		void Think() override {}
+		void Render() override {}
+	};
+	GameModeManager::Add( new InactiveWolGameModeClass );
+#endif // OPENW3D_GAMESPY
 	GameModeManager::Add( new OverlayGameModeClass );
 	GameModeManager::Add( new MenuGameModeClass2 );		// Putting menu after overlay so we see the text
 	GameModeManager::Add( new MovieGameModeClass );

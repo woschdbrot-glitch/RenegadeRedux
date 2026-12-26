@@ -577,6 +577,14 @@ if(W3D_CLIENT) # Full game client
         # M2: a custom shell page (folder picker, copy into OPFS, populate the engine's
         # filesystem before main() runs) instead of Emscripten's generic default one.
         set_target_properties(renegade PROPERTIES SUFFIX ".html")
+        target_sources(renegade PRIVATE $<TARGET_OBJECTS:scripts>)
+        # Object types (vehicles, doors, sounds, ...) register themselves in static constructors, and
+        # a level can only load the registered ones. wasm-ld drops the constructors of library files
+        # that nothing else uses, and FORCE_LINK doesn't prevent that, so take these libraries whole.
+        set(whole_libs combat wwphys wwaudio wwtranslatedb wwsaveload ww3d2)
+        list(TRANSFORM whole_libs REPLACE "(.+)" "$<TARGET_FILE:\\1>" OUTPUT_VARIABLE whole_files)
+        list(JOIN whole_files "," whole_files)
+        target_link_options(renegade PRIVATE "-Wl,--whole-archive,${whole_files},--no-whole-archive")
         target_link_options(renegade PRIVATE
             "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html"
             "-sEXPORTED_RUNTIME_METHODS=FS,callMain"

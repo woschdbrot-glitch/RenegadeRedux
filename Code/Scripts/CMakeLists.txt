@@ -73,7 +73,11 @@ set(SCRIPTS_SRC
 # (see CLAUDE.md: "Skripte: statisch einbinden"); its own cross-platform export shim replaces
 # the Windows-only DLLmain.cpp in that case.
 if(EMSCRIPTEN)
-    add_library(scripts STATIC)
+    # Not STATIC: the mission scripts only register themselves in static constructors, and the
+    # linker leaves files out of a static library that nothing refers to.
+    add_library(scripts OBJECT)
+    # The scripts have their own strtrim, slightly different from the one in wwlib.
+    target_compile_definitions(scripts PRIVATE strtrim=scripts_strtrim)
     list(APPEND SCRIPTS_SRC scripts_static_exports.cpp)
 else()
     add_library(scripts SHARED)

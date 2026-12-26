@@ -286,8 +286,8 @@ endif()
 
 if(EMSCRIPTEN)
     # Web port (M1): "scripts" is linked straight into the binary here instead of loaded as a
-    # platform shared library (see Scripts/CMakeLists.txt and docs/WEB_STATUS.md).
-    target_link_libraries(combat PRIVATE scripts)
+    # platform shared library (see Scripts/CMakeLists.txt and docs/WEB_STATUS.md). The program
+    # itself links it, see Commando/CMakeLists.txt.
     target_compile_definitions(combat PRIVATE OPENW3D_SCRIPTS_STATIC)
 endif()
 
