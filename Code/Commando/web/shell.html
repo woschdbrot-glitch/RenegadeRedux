@@ -42,6 +42,7 @@ in den privaten Browser-Speicher (OPFS) kopiert, danach versucht die Engine ein
 Level zu laden (noch ohne Bild).</p>
 <button id="picker" style="display:none">Ordner auswählen&hellip;</button>
 <input id="folderInput" type="file" webkitdirectory style="display:none">
+<p>Test: <a href="?">nur Hauptmenü</a> | <a href="?level=M01.mix">Level M01 laden</a></p>
 <p id="running"></p>
 <pre id="status">Lädt&hellip;</pre>
 
@@ -170,12 +171,19 @@ async function populateEngineFilesystem() {
 	}
 }
 
+// "?level=M01.mix" loads that level right after the menu, as there is no picture to click in yet.
+// Uses the engine's own unattended test mode (Code/Commando/rendercapture.cpp), playing on for a year.
+function engineArguments() {
+	const level = new URLSearchParams(location.search).get("level");
+	return level ? ["--capture-mission", level, "--capture-play", "31536000"] : [];
+}
+
 async function startEngine() {
 	logLine("Starte Engine...");
 	await populateEngineFilesystem();
 	logLine("Dateien bereit, rufe main() auf.");
 	try {
-		Module.callMain([]);
+		Module.callMain(engineArguments());
 	} catch (e) {
 		logError("Fehler in der Engine: " + e.message + "\n" + (e.stack || ""));
 	}

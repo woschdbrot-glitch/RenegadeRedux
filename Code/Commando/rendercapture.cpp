@@ -106,6 +106,7 @@ enum class CaptureState
 
 // Settings
 bool			Enabled = false;
+bool			Mission = false;						// --capture-mission: MapName as a campaign mission, not a practice game
 std::string	MapName;
 std::string	OutDir;
 std::string	ViewsFile;
@@ -153,6 +154,7 @@ void Set_State(CaptureState state)
 {
 	State = state;
 	StateFrames = 0;
+	WWRELEASE_SAY(("Capture: %s\n", State_Name(state)));
 }
 
 std::string View_Path(const CaptureView &view)
@@ -814,9 +816,10 @@ int RenderCaptureClass::Parse_Argument(int argc, char *argv[], int i)
 	const char *cmd = argv[i];
 	const bool has_value = (i + 1) < argc;
 
-	if (strcmp(cmd, "--capture-map") == 0) {
+	if (strcmp(cmd, "--capture-map") == 0 || strcmp(cmd, "--capture-mission") == 0) {
 		if (!has_value) return -1;
 		MapName = argv[i + 1];
+		Mission = strcmp(cmd, "--capture-mission") == 0;
 		Enabled = true;
 		DirectInput::Set_Passive(true);
 		return 2;
@@ -919,7 +922,7 @@ void RenderCaptureClass::Think(void)
 	}
 
 	++StateFrames;
-	if (TimeManager::Get_Seconds() - StartSeconds > TIMEOUT_SECONDS) {
+	if (State != CaptureState::PLAY && TimeManager::Get_Seconds() - StartSeconds > TIMEOUT_SECONDS) {
 		Fail((std::string("timeout in state ") + State_Name(State)).c_str());
 		return;
 	}
@@ -981,6 +984,11 @@ void RenderCaptureClass::Think(void)
 					// movies are skipped, the first mission runs with its scripts (intro cutscene).
 					GameInitMgrClass::Initialize_SP();
 					CampaignManager::Start_Campaign(std::min(std::max(atoi(campaign), 0), 3));
+				} else if (Mission) {
+					// As the mission list of the menu starts it, at medium difficulty.
+					CampaignManager::Select_Backdrop_Number(cGameData::Get_Mission_Number_From_Map_Name(MapName.c_str()));
+					GameInitMgrClass::Initialize_SP();
+					CampaignManager::Replay_Level(MapName.c_str(), 1);
 				} else {
 					menu->Start_Practice_Map(StringClass(MapName.c_str()));
 				}
@@ -1002,6 +1010,13 @@ void RenderCaptureClass::Think(void)
 				!CombatManager::Is_Loading_Level() &&
 				COMBAT_CAMERA != nullptr && COMBAT_STAR != nullptr) {
 				TimeManager::Set_Fixed_Frame_Ticks(NetTest::Wanted() ? -1 : STEP_TICKS);
+				int statics = 0;
+				RefPhysListIterator it = PhysicsSceneClass::Get_Instance()->Get_Static_Object_Iterator();
+				for (it.First(); !it.Is_Done(); it.Next()) {
+					++statics;
+				}
+				WWRELEASE_SAY(("Level %s loaded: %d game objects, %d static objects\n", (const char *)The_Game()->Get_Map_Name(),
+					GameObjManager::Get_Game_Obj_List()->Get_Count(), statics));
 				Set_State(CaptureState::SETTLE);
 			}
 			break;

@@ -15,7 +15,7 @@ fehlerfrei, startet im Browser und läuft bis exakt zum ersten Dateizugriff
 Chrome/Edge bestätigt (gleiches "Invalid working folder"-Popup wie beim
 nativen Build ohne Spieldaten).
 
-**M2 (Dateien) – freigegeben am 2026-12-25, in Arbeit, pausiert.** Ziel:
+**M2 (Dateien) – technisch erfüllt am 2026-12-26, Abnahme steht aus.** Ziel:
 Ordnerauswahl im Browser, Kopie in OPFS, Zugriff aus einem Worker; Abnahme ist,
 dass die Engine die MIX-Archive des Inhabers liest und ein Level ohne Bild
 lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
@@ -97,13 +97,42 @@ unverändert über den echten Code):
    (en/de/fr/es), genau wie in `_logfile.txt` der Windows-Version. Die 11654
    unter Punkt 3 waren eine Folge des Textfehlers aus Punkt 4.
 
-**Nächste Schritte für M2:**
+9. **Level laden (2026-12-26): geht.** `renegade.html?level=M01.mix` (Link auf
+   der Seite) lädt M01 als Kampagnenmission und lässt sie laufen. Ergebnis in
+   Firefox 162 und Chromium: 446 Spielobjekte, 2405 feste Objekte, exakt wie die
+   Windows-Version (`renegade.exe --capture-mission M01.mix --capture-play 3
+   --capture-out <Ordner>`). Danach 165 Bilder pro Sekunde ohne Grafik. Während
+   des Ladens steht der Tab rund 2 Sekunden. Dafür nötig:
+   - **Keine Threads im Web-Build:** `ThreadClass::Execute` führt die Arbeit
+     direkt aus (`OPENW3D_NO_THREADS`), der Textur-Lader arbeitet in
+     `TextureLoader::Update` pro Bild etwa 4 ms ab. Echte Threads bräuchten
+     `-pthread` und die Header COOP/COEP.
+   - **Missionsskripte fehlten komplett:** Sie melden sich nur in statischen
+     Konstruktoren an, der Linker ließ sie weg. `scripts` ist im Web-Build jetzt
+     eine OBJECT-Bibliothek. Außerdem rief `ScriptManager::Create_Script` sich
+     selbst auf statt das der Skripte.
+   - **15 Objekttypen fehlten** (u. a. alle Radfahrzeuge), gleicher Grund;
+     `FORCE_LINK` hilft bei wasm-ld nicht. Die Engine-Bibliotheken werden jetzt
+     mit `--whole-archive` eingebunden (`Code/Commando/CMakeLists.txt`).
+   - Der Modus "WOL" ist als leerer, nie aktiver Modus angemeldet, weil das
+     Spiel ihn an vielen Stellen ungeprüft abfragt.
 
-- Ein Level laden (Abnahme von M2), am Menü vorbei, da es noch kein Bild gibt.
-  Zu klären: Das Laden läuft in einem eigenen Thread
-  (`CombatManager::Load_Level_Threaded`), und `Load_Level` wartet in einer
-  Schleife darauf. Der Web-Build hat keine Threads (kein `-pthread`), das würde
-  nach Lage des Codes nie fertig. Auch der Textur-Lader benutzt Threads.
+**M2 ist damit technisch erfüllt, die Abnahme durch den Inhaber steht aus.**
+
+**Bekannte Lücken:**
+
+- Dateizugriff aus einem Worker (Ziel von M2) ist nicht umgesetzt; alles läuft im
+  Hauptthread. Vorschlag: erst angehen, wenn die 2 Sekunden Ladepause stören.
+- Übungsspiele (Skirmish) stürzen beim Start ab: `cGameDataSkirmish::
+  Save_To_Server_Config` findet seine Konfigurationsdatei nicht.
+- Die Seite kopiert nur `M01.mix`; andere Missionen brauchen ihre Datei in
+  `NEEDED_FILES` (`shell.html`).
+- Ob Skripte und Texturen im Level richtig arbeiten, ist ohne Bild nicht geprüft.
+
+**Fehlersuche mit Zeilennummern:** `cmake --build build/web --config
+RelWithDebInfo --target renegade` (Umgebung wie in `build_web.bat`), dann die
+Adressen aus dem Absturz mit `emsymbolizer.exe -s dwarf renegade.wasm 0x...`
+auflösen.
 
 **Zum Debuggen eingebaut, noch im Code:** `--emit-symbol-map` im Web-Link
 (erzeugt `renegade.html.symbols`, übersetzt die kryptischen
