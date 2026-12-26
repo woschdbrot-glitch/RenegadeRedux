@@ -347,6 +347,7 @@ void Device::Forget_Bindings(void)
 	BoundTextures = nullptr;
 	BoundConstants = ~0u;
 	BoundVertices = BoundIndices = nullptr;
+	BoundParticleDepth = false;
 	BoundViewport = {};
 	BoundStencilRef = 0;		// what a new pass starts with
 	BoundBlendFactor = 0;

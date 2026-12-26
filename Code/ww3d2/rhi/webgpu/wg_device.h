@@ -142,6 +142,7 @@ public:
 	DWORD Usage;
 	D3DPOOL Pool;
 	GpuImage Gpu;
+	bool Halo = false;		// a glow that sits on its lamp, not a particle
 
 private:
 	~Texture();
@@ -299,6 +300,7 @@ public:
 	bool WantsShadowCastersFirst(void) const override { return HasRayTracedShadows(); }
 	void OpaqueWorldDone(void) override;
 	void LevelChanged(void) override;
+	void SetTextureName(RhiBaseTexture *texture, const char *name) override;
 
 	static const int CASCADES = 3;		// shadow maps of growing size
 
@@ -334,6 +336,14 @@ private:
 	void Resolve_Scene(GpuImage &target);
 	void Filter(WGPUShaderModule module, GpuImage &target, GpuImage &source0, GpuImage &source1, float p0, float p1, float p2, float p3);
 	bool Tone_Map(GpuImage &source, GpuImage &target);
+
+	// wg_particles.cpp
+	bool Create_Particle_Resources(void);
+	void Destroy_Particle_Targets(void);
+	void Destroy_Particle_Resources(void);
+	int Particle_Kind(void) const;
+	static float Soft_Fade(void);
+	bool Prepare_Particle_Depth(void);
 
 	// wg_shadows.cpp
 	struct Sphere { float Centre[3], Radius; };
@@ -387,7 +397,7 @@ private:
 	uint8_t *Allocate(Ring &ring, size_t size, size_t alignment, uint32_t &offset);
 	bool Fits(size_t geometry_bytes) const;
 	bool Alpha_To_Coverage(const GpuImage &target) const;
-	WGPURenderPipeline Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &target);
+	WGPURenderPipeline Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &target, bool soft);
 	WGPUSampler Get_Sampler(unsigned stage);
 	WGPUSampler Get_Clamp_Sampler(bool linear);
 	WGPUBindGroup Get_Texture_Group(GpuImage &image0, GpuImage &image1, WGPUSampler sampler0, WGPUSampler sampler1);
@@ -422,6 +432,7 @@ private:
 	WGPUBuffer BoundVertices = nullptr, BoundIndices = nullptr;
 	uint32_t BoundVertexOffset = 0;
 	bool BoundWideIndices = false;
+	bool BoundParticleDepth = false;
 	D3DVIEWPORT9 BoundViewport = {};
 	DWORD BoundStencilRef = 0, BoundBlendFactor = 0;
 
@@ -469,6 +480,15 @@ private:
 	static const int BLOOM_LEVELS = 6;
 	GpuImage BloomDown[BLOOM_LEVELS], BloomUp[BLOOM_LEVELS];
 	float Ramp[64][4];
+
+	// Soft particles (wg_particles.cpp)
+	bool WorldCameraKnown = false, OpaqueDone = false;		// in this frame's world pass
+	bool ParticleDepthReady = false;
+	GpuImage ParticleDepth;
+	WGPUBindGroupLayout SceneDepthLayout = nullptr, CopyDepthLayouts[2] = {};
+	WGPUPipelineLayout SoftLayout = nullptr;
+	WGPURenderPipeline CopyDepthPipelines[2] = {};
+	WGPUBindGroup CopyDepthGroup = nullptr, ParticleDepthGroup = nullptr;
 
 	// Shadows and occlusion (wg_shadows.cpp)
 	D3DMATRIX WorldView = {}, WorldProjection = {};

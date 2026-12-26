@@ -68,6 +68,7 @@ struct Draw {
 	lights : array<Light, 4>,
 	border_color : array<vec4f, 2>,
 	sampler_misc : vec4f,	// mip level bias of both stages
+	soft : vec4f,			// particles: distance over which they fade (m), 1 by alpha or 2 by colour
 	mark : vec4f,			// for SceneMarks: the sun among the lights (-1: none), kind of surface, share of the sun if prelit, occlusion
 }
 
@@ -76,6 +77,7 @@ struct Draw {
 @group(1) @binding(1) var tex1 : texture_2d<f32>;
 @group(1) @binding(2) var samp0 : sampler;
 @group(1) @binding(3) var samp1 : sampler;
+@group(2) @binding(0) var scene_depth : texture_2d<f32>;		// fragment_soft only
 
 const VS_LIGHTING = 1;
 const VS_NORMALIZE = 2;
@@ -407,6 +409,16 @@ fn shade(in : VertexOut) -> vec4f {
 }
 
 @fragment fn fragment_main(in : VertexOut) -> @location(0) vec4f { return shade(in); }
+
+// Particles fade out where they come close to the opaque world behind them (wg_particles.cpp).
+@fragment fn fragment_soft(in : VertexOut) -> @location(0) vec4f {
+	let color = shade(in);
+	let sign_z = d.proj[2][3];		// which way the camera looks: 1 or -1
+	// D3D projection: depth = _33 * _34 + _43 / distance; it stays below its first part, which is just above 1.
+	let behind = d.proj[3][2] / min(textureLoad(scene_depth, vec2i(in.position.xy), 0).x - d.proj[2][2] * sign_z, -1e-6);
+	let fade = clamp((behind - in.view_position.z * sign_z) / d.soft.x, 0.0, 1.0);
+	return select(vec4f(color.rgb, color.a * fade), vec4f(color.rgb * fade, color.a), d.soft.y > 1.5);
+}
 
 // The opaque world with shadows or occlusion on: also notes what they may take away (wg_shadow_shaders.h).
 struct Marked { @location(0) color : vec4f, @location(1) mark : vec4f }

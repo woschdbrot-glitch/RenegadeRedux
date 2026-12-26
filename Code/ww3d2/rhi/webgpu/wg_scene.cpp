@@ -49,11 +49,13 @@ bool Device::Ensure_Scene_Targets(void)
 	const WGPUTextureFormat format = hdr ? WGPUTextureFormat_RGBA16Float : back->Format;
 	const unsigned samples = Rhi_Get_Enhancement(RhiEnhancement::ANTIALIASING) ? ANTIALIASING_SAMPLES : 1;
 	const bool marks = Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION);
-	if (samples == 1 && !hdr && !marks) {
+	const bool soft = Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES);
+	if (samples == 1 && !hdr && !marks && !soft) {
 		Destroy_Scene_Targets();
 		return false;
 	}
-	if (SceneColor.Texture != nullptr && SceneColor.Width == back->Width && SceneColor.Height == back->Height && SceneColor.Samples == samples && SceneColor.Format == format && (SceneMarks.Texture != nullptr) == marks) {
+	if (SceneColor.Texture != nullptr && SceneColor.Width == back->Width && SceneColor.Height == back->Height && SceneColor.Samples == samples && SceneColor.Format == format && (SceneMarks.Texture != nullptr) == marks &&
+		(ParticleDepth.Texture != nullptr) == soft) {
 		return true;
 	}
 	Destroy_Scene_Targets();
@@ -64,8 +66,11 @@ bool Device::Ensure_Scene_Targets(void)
 	if (marks && !Create_Image(SceneMarks, WGPUTextureFormat_RGBA8Unorm, back->Width, back->Height, 1, readable, samples)) {
 		return false;
 	}
+	if (soft && !Create_Image(ParticleDepth, WGPUTextureFormat_R32Float, back->Width, back->Height, 1, readable)) {
+		return false;
+	}
 	return Create_Image(SceneColor, format, back->Width, back->Height, 1, samples > 1 ? WGPUTextureUsage_RenderAttachment : readable, samples) &&
-		Create_Image(SceneDepth, WGPUTextureFormat_Depth24PlusStencil8, back->Width, back->Height, 1, marks ? readable : WGPUTextureUsage_RenderAttachment, samples);
+		Create_Image(SceneDepth, WGPUTextureFormat_Depth24PlusStencil8, back->Width, back->Height, 1, marks || soft ? readable : WGPUTextureUsage_RenderAttachment, samples);
 }
 
 void Device::Destroy_Scene_Targets(void)
@@ -74,6 +79,7 @@ void Device::Destroy_Scene_Targets(void)
 	Destroy_Image(SceneDepth);
 	Destroy_Image(SceneResolved);
 	Destroy_Image(SceneMarks);
+	Destroy_Particle_Targets();
 	for (int i = 0; i < BLOOM_LEVELS; ++i) {
 		Destroy_Image(BloomDown[i]);
 		Destroy_Image(BloomUp[i]);
@@ -138,6 +144,7 @@ void Device::SetRenderPhase(RhiRenderPhase phase)
 		return;
 	}
 	Phase = phase;
+	WorldCameraKnown = OpaqueDone = ParticleDepthReady = false;
 	if (phase == RhiRenderPhase::WORLD) {
 		if (RenderTarget != BackBuffer || !Ensure_Scene_Targets()) {
 			return;

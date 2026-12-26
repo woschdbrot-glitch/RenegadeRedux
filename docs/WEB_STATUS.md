@@ -50,9 +50,18 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   - Bildrate wie oben gemessen (neuer Lauf, 2560x1372): ohne Effekte 744, Kantenglättung 729, dazu Sonnenschatten 539,
     dazu Kontaktschatten 578, dazu beide 463 Bilder/s (2,16 statt 1,37 ms je Bild).
   - Nicht geprüft: Flimmern der Schattenkanten in Bewegung (nur Standbilder), schwächere Grafikkarten.
-- **Pause auf Wunsch des Inhabers; weiter geht es mit Punkt 5.**
+- **In Arbeit, Punkt 5** (seit 2026-12-26). Gebaut und geprüft: **weiche Partikel** (Bestätigung des Inhabers steht aus). Schalter
+  "Soft, lit particles" (Vorgabe aus, wirkt nach Neuladen), Aufbau siehe Kopf von `rhi/webgpu/wg_particles.cpp`: Rauch, Staub und
+  Feuer laufen auf den letzten 0,75 m vor Wand und Boden aus, statt hart abzuschneiden. Es fehlt die Beleuchtung des Rauchs.
+  - Geprüft mit Dauerrauch (`OPENW3D_CAPTURE_EMITTER=e_dsp_smokebig`) im Tutorial, 3 Blicke: Chromium mit und ohne
+    Kantenglättung sowie mit HDR und Schatten zusammen, Firefox mit Kantenglättung; keine WebGPU-Fehler. M01 gegen Windows
+    mit Schalter aus wie an 0,3 % der Pixel über 8/255. Nicht geprüft: das Einschalten über das Menü.
+  - Bildrate (Firefox, 2560x1348, RTX 5080, Kamera vor dem Rauch, je zwei Läufe): ohne 707/698, mit 690/694 Bilder/s.
+  - **Fehler in der Windows-Version, nicht behoben:** Dort ändert der Schalter das Bild nicht (0,00 % der Pixel, laut Log an).
+    Vermutete Ursache: `ffp.frag` rechnet die Tiefe für `_34 = +1` um, die Engine benutzt -1; `Behind()` hat dieselbe Formel.
+  - Noch offen in Punkt 5: Wasser, Wetter, Gras und Bäume, beleuchteter Rauch.
 - Vorgemerkt auf seinen Wunsch: die Schatten in einem späteren Schritt noch einmal verschönern (was genau, dann mit ihm klären).
-- Offen: Punkte 5 bis 7 (Wasser, Partikel, Wetter, Gras, Bäume; HD-Texturen; Nebel, Reflexionen, Upscaling).
+- Offen: Rest von Punkt 5 sowie Punkte 6 und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
 
 **M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
 Mission 1 von Anfang bis Ende im Browser.

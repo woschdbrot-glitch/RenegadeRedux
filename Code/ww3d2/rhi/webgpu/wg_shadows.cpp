@@ -117,6 +117,7 @@ void Device::SetWorldCamera(const D3DMATRIX &view, const D3DMATRIX &projection)
 	WorldView = view;
 	WorldProjection = projection;
 	const bool perspective = std::fabs(projection._34) == 1.0f && projection._43 != 0.0f && projection._11 != 0.0f && projection._22 != 0.0f;
+	WorldCameraKnown = InScene && perspective;
 	if (!InScene || !perspective || SceneMarks.Texture == nullptr || (!Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) && !Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION))) {
 		return;
 	}
@@ -767,6 +768,7 @@ void Device::Shade(GpuImage &target, WGPUBindGroup group, WGPURenderPipeline fir
 void Device::OpaqueWorldDone(void)
 {
 	// (also called for the sky, before the world's camera is known, and for casters handed in before the world)
+	OpaqueDone = OpaqueDone || (WorldCameraKnown && TraceMode != RhiTraceMode::SHADOW_ONLY && World_Redirect());
 	if (!Marking || TraceMode == RhiTraceMode::SHADOW_ONLY || !World_Redirect()) {
 		return;
 	}
