@@ -299,6 +299,8 @@ VertexLayout Decode_FVF(DWORD fvf)
 	return layout;
 }
 
+} // namespace
+
 WGPUShaderModule Create_Module(WGPUDevice device, const char *code)
 {
 	WGPUShaderSourceWGSL source = WGPU_SHADER_SOURCE_WGSL_INIT;
@@ -307,8 +309,6 @@ WGPUShaderModule Create_Module(WGPUDevice device, const char *code)
 	desc.nextInChain = &source.chain;
 	return wgpuDeviceCreateShaderModule(device, &desc);
 }
-
-} // namespace
 
 /*
 ** Resources
@@ -402,6 +402,11 @@ void Device::Destroy_Draw_Resources(void)
 	wgpuShaderModuleRelease(FfpModule);
 	wgpuShaderModuleRelease(ClearModule);
 	wgpuShaderModuleRelease(BlitModule);
+	for (WGPUShaderModule module : { BloomDownModule, BloomUpModule, ToneMapModule }) {
+		if (module != nullptr) {
+			wgpuShaderModuleRelease(module);
+		}
+	}
 }
 
 // Space in a ring; the caller has made sure that it fits (Fits).
@@ -684,6 +689,49 @@ void Device::Clear_Part(const D3DRECT &area, DWORD flags, D3DCOLOR color, float 
 	BoundStencilRef = stencil & 255;
 }
 
+WGPUSampler Device::Get_Clamp_Sampler(bool linear)
+{
+	WGPUSampler &sampler = Samplers[Hash(2, linear)];
+	if (sampler == nullptr) {
+		WGPUSamplerDescriptor desc = WGPU_SAMPLER_DESCRIPTOR_INIT;
+		desc.addressModeU = desc.addressModeV = desc.addressModeW = WGPUAddressMode_ClampToEdge;
+		desc.magFilter = desc.minFilter = linear ? WGPUFilterMode_Linear : WGPUFilterMode_Nearest;
+		desc.mipmapFilter = WGPUMipmapFilterMode_Nearest;
+		desc.maxAnisotropy = 1;
+		sampler = wgpuDeviceCreateSampler(Dev, &desc);
+	}
+	return sampler;
+}
+
+// Fills 'target' with what the shader makes of two images, in a pass of its own (none may be open).
+void Device::Filter(WGPUShaderModule module, GpuImage &target, GpuImage &source0, GpuImage &source1, float p0, float p1, float p2, float p3)
+{
+	if (!Fits(0)) {
+		Flush();
+	}
+	if (Encoder == nullptr) {
+		Encoder = wgpuDeviceCreateCommandEncoder(Dev, nullptr);
+	}
+	const Vec4 constants[2] = { { 1.0f / float(target.Width), 1.0f / float(target.Height), 1.0f / float(source0.Width), 1.0f / float(source0.Height) }, { p0, p1, p2, p3 } };
+	uint32_t offset;
+	memcpy(Allocate(Constants, sizeof(DrawConstants), CONSTANTS_ALIGNMENT, offset), constants, sizeof(constants));
+	WGPURenderPassColorAttachment attachment = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
+	attachment.view = target.AttachmentView;
+	attachment.loadOp = WGPULoadOp_Clear;
+	attachment.storeOp = WGPUStoreOp_Store;
+	WGPURenderPassDescriptor desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
+	desc.colorAttachmentCount = 1;
+	desc.colorAttachments = &attachment;
+	WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(Encoder, &desc);
+	wgpuRenderPassEncoderSetPipeline(pass, Create_Pass_Pipeline(module, target.Format, 1, WGPUColorWriteMask_All, false, false, false));
+	wgpuRenderPassEncoderSetBindGroup(pass, 0, ConstantsGroup, 1, &offset);
+	const WGPUSampler sampler = Get_Clamp_Sampler(true);
+	wgpuRenderPassEncoderSetBindGroup(pass, 1, Get_Texture_Group(source0, source1, sampler, sampler), 0, nullptr);
+	wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+	wgpuRenderPassEncoderEnd(pass);
+	wgpuRenderPassEncoderRelease(pass);
+}
+
 // Draws one image onto another in a pass of its own (none may be open).
 void Device::Blit(WGPUTextureView target, WGPUTextureFormat format, unsigned width, unsigned height, const RECT *area, GpuImage &source, const RECT *source_area, bool linear, bool gamma, unsigned samples)
 {
@@ -704,16 +752,7 @@ void Device::Blit(WGPUTextureView target, WGPUTextureFormat format, unsigned wid
 	uint32_t offset;
 	memcpy(Allocate(Constants, sizeof(DrawConstants), CONSTANTS_ALIGNMENT, offset), &constants, sizeof(constants));
 
-	const uint64_t key = Hash(2, linear);
-	WGPUSampler &sampler = Samplers[key];
-	if (sampler == nullptr) {
-		WGPUSamplerDescriptor desc = WGPU_SAMPLER_DESCRIPTOR_INIT;
-		desc.addressModeU = desc.addressModeV = desc.addressModeW = WGPUAddressMode_ClampToEdge;
-		desc.magFilter = desc.minFilter = linear ? WGPUFilterMode_Linear : WGPUFilterMode_Nearest;
-		desc.mipmapFilter = WGPUMipmapFilterMode_Nearest;
-		desc.maxAnisotropy = 1;
-		sampler = wgpuDeviceCreateSampler(Dev, &desc);
-	}
+	const WGPUSampler sampler = Get_Clamp_Sampler(linear);
 
 	WGPURenderPassColorAttachment attachment = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
 	attachment.view = target;

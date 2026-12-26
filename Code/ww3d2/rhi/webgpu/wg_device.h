@@ -210,6 +210,8 @@ private:
 	std::atomic<ULONG> Refs{1};
 };
 
+WGPUShaderModule Create_Module(WGPUDevice device, const char *code);
+
 // Data of the draws recorded since the last submission.
 struct Ring
 {
@@ -315,6 +317,8 @@ private:
 	bool Ensure_Scene_Targets(void);
 	void Destroy_Scene_Targets(void);
 	void Resolve_Scene(GpuImage &target);
+	void Filter(WGPUShaderModule module, GpuImage &target, GpuImage &source0, GpuImage &source1, float p0, float p1, float p2, float p3);
+	bool Tone_Map(GpuImage &source, GpuImage &target);
 
 	// wg_draw.cpp
 	bool Create_Draw_Resources(void);
@@ -325,6 +329,7 @@ private:
 	bool Alpha_To_Coverage(const GpuImage &target) const;
 	WGPURenderPipeline Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &target);
 	WGPUSampler Get_Sampler(unsigned stage);
+	WGPUSampler Get_Clamp_Sampler(bool linear);
 	WGPUBindGroup Get_Texture_Group(GpuImage &image0, GpuImage &image1, WGPUSampler sampler0, WGPUSampler sampler1);
 
 	std::atomic<ULONG> Refs{1};
@@ -362,6 +367,7 @@ private:
 
 	// Draw resources
 	WGPUShaderModule FfpModule = nullptr, ClearModule = nullptr, BlitModule = nullptr;
+	WGPUShaderModule BloomDownModule = nullptr, BloomUpModule = nullptr, ToneMapModule = nullptr;
 	WGPUBindGroupLayout ConstantsLayout = nullptr, TexturesLayout = nullptr;
 	WGPUPipelineLayout Layout = nullptr;
 	WGPUBindGroup ConstantsGroup = nullptr;
@@ -399,6 +405,9 @@ private:
 	bool InScene = false;
 	GpuImage SceneColor;
 	GpuImage SceneDepth;
+	GpuImage SceneResolved;		// the average of SceneColor's samples, for the tone mapping
+	static const int BLOOM_LEVELS = 6;
+	GpuImage BloomDown[BLOOM_LEVELS], BloomUp[BLOOM_LEVELS];
 	float Ramp[64][4];
 
 	// D3D9 state

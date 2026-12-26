@@ -21,33 +21,45 @@
 **
 ** The engine brackets the 3D world of a frame with SetRenderPhase(WORLD) ... SetRenderPhase(DEFAULT). If an effect
 ** needs it, everything drawn to the back buffer in between goes to SceneColor/SceneDepth instead, which can have
-** several samples per pixel. At the end the result is put into the back buffer, and the HUD follows on top.
+** several samples per pixel and light brighter than white (HDR). At the end the result is put into the back buffer,
+** and the HUD follows on top.
 ** With all effects off the world is drawn into the back buffer directly, like in the original.
 */
 
 #include "wg_device.h"
+#include "wg_scene_shaders.h"
 
 namespace wgrhi {
 
 namespace {
 
 const unsigned ANTIALIASING_SAMPLES = 4;		// the only number WebGPU has besides 1
+const float BLOOM_STRENGTH = 2.0f;
+const float BLOOM_THRESHOLD = 0.8f;		// light above this glows
+const float TONE_SHOULDER = 0.9f;		// colours below this stay as they are
+const float EXPOSURE = 1.0f;
 
 } // namespace
 
 bool Device::Ensure_Scene_Targets(void)
 {
 	const GpuImage *back = BackBuffer->Get_Gpu_Image();
+	const bool hdr = Rhi_Get_Enhancement(RhiEnhancement::HDR);
+	const WGPUTextureFormat format = hdr ? WGPUTextureFormat_RGBA16Float : back->Format;
 	const unsigned samples = Rhi_Get_Enhancement(RhiEnhancement::ANTIALIASING) ? ANTIALIASING_SAMPLES : 1;
-	if (samples == 1) {
+	if (samples == 1 && !hdr) {
 		Destroy_Scene_Targets();
 		return false;
 	}
-	if (SceneColor.Texture != nullptr && SceneColor.Width == back->Width && SceneColor.Height == back->Height && SceneColor.Samples == samples) {
+	if (SceneColor.Texture != nullptr && SceneColor.Width == back->Width && SceneColor.Height == back->Height && SceneColor.Samples == samples && SceneColor.Format == format) {
 		return true;
 	}
 	Destroy_Scene_Targets();
-	return Create_Image(SceneColor, back->Format, back->Width, back->Height, 1, WGPUTextureUsage_RenderAttachment, samples) &&
+	const WGPUTextureUsage readable = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
+	if (hdr && samples > 1 && !Create_Image(SceneResolved, format, back->Width, back->Height, 1, readable)) {
+		return false;
+	}
+	return Create_Image(SceneColor, format, back->Width, back->Height, 1, samples > 1 ? WGPUTextureUsage_RenderAttachment : readable, samples) &&
 		Create_Image(SceneDepth, WGPUTextureFormat_Depth24PlusStencil8, back->Width, back->Height, 1, WGPUTextureUsage_RenderAttachment, samples);
 }
 
@@ -55,6 +67,11 @@ void Device::Destroy_Scene_Targets(void)
 {
 	Destroy_Image(SceneColor);
 	Destroy_Image(SceneDepth);
+	Destroy_Image(SceneResolved);
+	for (int i = 0; i < BLOOM_LEVELS; ++i) {
+		Destroy_Image(BloomDown[i]);
+		Destroy_Image(BloomUp[i]);
+	}
 }
 
 // Averages the samples of the scene into 'target'.
@@ -74,6 +91,39 @@ void Device::Resolve_Scene(GpuImage &target)
 	WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(Encoder, &desc);
 	wgpuRenderPassEncoderEnd(pass);
 	wgpuRenderPassEncoderRelease(pass);
+}
+
+// HDR: puts the scene, plus a glow around its bright parts, into the back buffer's 0..1. Same steps and values as
+// in the Vulkan backend (../vulkan/vk_hdr.cpp).
+bool Device::Tone_Map(GpuImage &source, GpuImage &target)
+{
+	if (ToneMapModule == nullptr) {
+		BloomDownModule = Create_Module(Dev, BloomDownShader);
+		BloomUpModule = Create_Module(Dev, BloomUpShader);
+		ToneMapModule = Create_Module(Dev, ToneMapShader);
+	}
+	int levels = 0;
+	for (unsigned w = source.Width, h = source.Height; levels < BLOOM_LEVELS && w >= 16 && h >= 16; ++levels) {
+		w = (w + 1) / 2;
+		h = (h + 1) / 2;
+		if (BloomDown[levels].Texture == nullptr) {
+			const WGPUTextureUsage usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
+			if (!Create_Image(BloomDown[levels], WGPUTextureFormat_RGBA16Float, w, h, 1, usage) || !Create_Image(BloomUp[levels], WGPUTextureFormat_RGBA16Float, w, h, 1, usage)) {
+				return false;
+			}
+		}
+	}
+	if (levels < 2) {
+		return false;
+	}
+	for (int i = 0; i < levels; ++i) {
+		Filter(BloomDownModule, BloomDown[i], i == 0 ? source : BloomDown[i - 1], Dummy, i == 0 ? 1.0f : 0.0f, BLOOM_THRESHOLD, BLOOM_THRESHOLD * 0.5f, 0.0f);
+	}
+	for (int i = levels - 2; i >= 0; --i) {
+		Filter(BloomUpModule, BloomUp[i], i == levels - 2 ? BloomDown[levels - 1] : BloomUp[i + 1], BloomDown[i], 1.0f, 0.0f, 0.0f, 0.0f);
+	}
+	Filter(ToneMapModule, target, source, BloomUp[0], BLOOM_STRENGTH / float(BLOOM_LEVELS), TONE_SHOULDER, EXPOSURE, 0.5f);
+	return true;
 }
 
 void Device::SetRenderPhase(RhiRenderPhase phase)
@@ -107,7 +157,15 @@ void Device::SetRenderPhase(RhiRenderPhase phase)
 	} else if (InScene) {
 		End_Rendering();
 		InScene = false;
-		Resolve_Scene(*BackBuffer->Get_Gpu_Image());
+		GpuImage &back = *BackBuffer->Get_Gpu_Image();
+		if (SceneColor.Format != back.Format) {
+			if (SceneColor.Samples > 1) {
+				Resolve_Scene(SceneResolved);
+			}
+			Tone_Map(SceneColor.Samples > 1 ? SceneResolved : SceneColor, back);
+		} else {
+			Resolve_Scene(back);
+		}
 		PendingClear = D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL;		// the HUD isn't hidden by the world
 		ClearZ = 1.0f;
 		ClearStencil = 0;
