@@ -721,8 +721,20 @@ DlgConfigEnhancementsTabClass::Disable_Unsupported_Options (void)
 		}
 	}
 	if (!Rhi_Supports_Ray_Tracing ()) {
-		for (int control : { IDC_RT_SHADOWS_CHECK, IDC_RT_AO_CHECK, IDC_RT_REFLECTIONS_CHECK, IDC_RT_GI_CHECK, IDC_RT_RELIGHT_CHECK }) {
+		for (int control : { IDC_RT_REFLECTIONS_CHECK, IDC_RT_GI_CHECK, IDC_RT_RELIGHT_CHECK }) {
 			Enable_Dlg_Item (control, false);
+		}
+		// These two exist without ray tracing as well, and apply at once then.
+		if (Rhi_Supports_Enhancement (RhiEnhancement::SUN_SHADOWS)) {
+			Set_Dlg_Item_Text (IDC_RAY_TRACING_HEADING, Local_Text (U_CHAR("Light and shadow")));
+			Set_Dlg_Item_Text (IDC_RT_SHADOWS_CHECK, Local_Text (U_CHAR("Sun shadows")));
+		} else {
+			Enable_Dlg_Item (IDC_RT_SHADOWS_CHECK, false);
+		}
+		if (Rhi_Supports_Enhancement (RhiEnhancement::AMBIENT_OCCLUSION)) {
+			Set_Dlg_Item_Text (IDC_RT_AO_CHECK, Local_Text (U_CHAR("Ambient occlusion")));
+		} else {
+			Enable_Dlg_Item (IDC_RT_AO_CHECK, false);
 		}
 	}
 	if (!Rhi_Supports_Upscalers ()) {
@@ -760,8 +772,15 @@ DlgConfigEnhancementsTabClass::On_Destroy (void)
 	if (combo != nullptr && combo->Get_Curr_Sel () >= 0) {
 		OptionNotes::Set_Restart_Option (cUserOptions::RenderScalePercent, "RenderScalePercent", int(combo->Get_Item_Data (combo->Get_Curr_Sel ())));
 	}
-	OptionNotes::Set_Restart_Option (cUserOptions::RayTracedShadows, "RayTracedShadows", Is_Dlg_Button_Checked (IDC_RT_SHADOWS_CHECK) ? 1 : 0);
-	OptionNotes::Set_Restart_Option (cUserOptions::RayTracedAO, "RayTracedAO", Is_Dlg_Button_Checked (IDC_RT_AO_CHECK) ? 1 : 0);
+	if (Rhi_Supports_Ray_Tracing ()) {
+		OptionNotes::Set_Restart_Option (cUserOptions::RayTracedShadows, "RayTracedShadows", Is_Dlg_Button_Checked (IDC_RT_SHADOWS_CHECK) ? 1 : 0);
+		OptionNotes::Set_Restart_Option (cUserOptions::RayTracedAO, "RayTracedAO", Is_Dlg_Button_Checked (IDC_RT_AO_CHECK) ? 1 : 0);
+	} else {
+		cUserOptions::RayTracedShadows.Set (Is_Dlg_Button_Checked (IDC_RT_SHADOWS_CHECK) ? 1 : 0);
+		cUserOptions::RayTracedAO.Set (Is_Dlg_Button_Checked (IDC_RT_AO_CHECK) ? 1 : 0);
+		Rhi_Set_Enhancement (RhiEnhancement::SUN_SHADOWS, cUserOptions::RayTracedShadows.Get () != 0);
+		Rhi_Set_Enhancement (RhiEnhancement::AMBIENT_OCCLUSION, cUserOptions::RayTracedAO.Get () != 0);
+	}
 	OptionNotes::Set_Restart_Option (cUserOptions::RayTracedReflections, "RayTracedReflections", Is_Dlg_Button_Checked (IDC_RT_REFLECTIONS_CHECK) ? 1 : 0);
 	OptionNotes::Set_Restart_Option (cUserOptions::RayTracedGI, "RayTracedGI", Is_Dlg_Button_Checked (IDC_RT_GI_CHECK) ? 1 : 0);
 	OptionNotes::Set_Restart_Option (cUserOptions::RayTracedRelight, "RayTracedRelight", Is_Dlg_Button_Checked (IDC_RT_RELIGHT_CHECK) ? 1 : 0);

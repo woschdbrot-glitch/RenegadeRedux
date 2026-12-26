@@ -154,6 +154,8 @@ cUserOptions::ParseResult cUserOptions::Parse_Command_Line(int argc, char *argv[
 		Rhi_Set_Render_Scale(float(RenderScalePercent.Get()) / 100.0f);
 		Rhi_Set_Ray_Traced_Shadows(RayTracedShadows.Get() != 0);
 		Rhi_Set_Ray_Traced_AO(RayTracedAO.Get() != 0);
+		Rhi_Set_Enhancement(RhiEnhancement::SUN_SHADOWS, RayTracedShadows.Get() != 0);		// the same choice for renderers without ray tracing
+		Rhi_Set_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION, RayTracedAO.Get() != 0);
 		Rhi_Set_Ray_Traced_Reflections(RayTracedReflections.Get() != 0);
 		Rhi_Set_Ray_Traced_GI(RayTracedGI.Get() != 0);
 		Rhi_Set_Ray_Traced_Relight(RayTracedRelight.Get() != 0);
