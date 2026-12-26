@@ -90,8 +90,11 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
     - Bildrate (Firefox, 2560x1348, RTX 5080, Wiese in M01, je ein Lauf): ohne 708, mit 659 Bilder/s (+0,1 ms); alle Effekte 406 zu 381.
     - Fehlt gegenüber Windows: Tiberium-Kristalle samt rissigem Boden und Dunst, von Fahrzeugen flachgedrücktes Gras.
     - Nicht geprüft: Bewegung im Wind (nur Standbilder), schwächere Grafikkarten. Das Gras in M03 lag in keinem Vergleichsbild.
-  - **Gefunden, nicht behoben:** Mission 5 (`M05.mix`) stürzt im Browser beim Start ab ("memory access out of bounds"), auch mit
-    ausgeschaltetem Gras; andere Stelle als bei C&C_Islands. Ursache ungeklärt.
+  - **Behoben (2026-12-26): Mission 5 stürzte im Browser beim Start ab**, sobald eine Kugel eine Scheibe traf (`Shatter_Mesh`). Ursache:
+    Der Lader für die Kurven in den `.tbl`-Dateien (`wwmath`) fehlte im Web-Programm, wie früher schon andere Lader; `wwmath` steht
+    jetzt in `whole_libs` (`Code/Commando/CMakeLists.txt`). Dadurch fehlten auch die Motorkurven der Fahrzeuge, die mit einer
+    Ersatzkurve fuhren. Geprüft: M05 in Chromium und Firefox, alle übrigen Missionen starten (Chromium), Windows-Bau und 7 Tests.
+    Nicht geprüft: Fahrgefühl der Fahrzeuge, das Zersplittern im Bild. C&C_Islands ist etwas anderes (Übungsspiel, siehe unten bei M2).
   - Noch offen in Punkt 5: beleuchteter Rauch.
 - Vorgemerkt auf seinen Wunsch: die Schatten in einem späteren Schritt noch einmal verschönern (was genau, dann mit ihm klären).
 - Offen: Rest von Punkt 5 sowie Punkte 6 und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
