@@ -27,8 +27,11 @@
 #include <AL/al.h>
 #include <AL/alc.h>
 #include <AL/alext.h>
+#if __has_include(<AL/efx.h>)
 #include <AL/efx.h>
 #include <AL/efx-presets.h>
+#define W3D_AUDIO_EFX		// reverb; a browser's OpenAL has none
+#endif
 #include <string.h>
 
 class FFMpegBufferClass;
@@ -113,6 +116,7 @@ private:
 	void Log_HRTF_Status() const;
 
 	// EFX reverb helpers
+#ifdef W3D_AUDIO_EFX
 	bool Load_EFX_Functions();
 	bool Create_Reverb();
 	void Destroy_Reverb();
@@ -120,6 +124,7 @@ private:
 	void Connect_Reverb_Sends(bool connect);
 	void Apply_Reverb_Properties(const EFXEAXREVERBPROPERTIES &props, float slot_gain);
 	static const EFXEAXREVERBPROPERTIES &Get_Reverb_Preset(REVERB_ENVIRONMENT env);
+#endif
 
 	void Allocate_Handles();
 	void Release_Handles();
@@ -156,6 +161,7 @@ private:
 	int m_SpeakerType;
 	int m_CurrentCacheSize;
 
+#ifdef W3D_AUDIO_EFX
 	// EFX entry points (loaded at runtime, only when reverb is used)
 	LPALGENEFFECTS m_alGenEffects;
 	LPALDELETEEFFECTS m_alDeleteEffects;
@@ -181,6 +187,7 @@ private:
 	float m_ReverbFadeTime;     // total cross-fade time in seconds (0 = no fade active)
 	float m_ReverbGainFrom;
 	float m_ReverbGainCurrent;
+#endif
 };
 
 #endif /* __OPENALAUDIO_H */

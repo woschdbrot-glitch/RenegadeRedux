@@ -45,6 +45,10 @@ if(W3D_BUILD_OPTION_OPENAL)
         openal/OpenALHandle.h
         null/NullUtils.cpp
     )
+    if(NOT W3D_BUILD_OPTION_FFMPEG)
+        # A small decoder for the sound files instead of FFmpeg
+        list(APPEND WWAUDIO_SRC openal/SoundFile.cpp openal/SoundFile.h)
+    endif()
 elseif(W3D_BUILD_OPTION_MILES)
     list(APPEND WWAUDIO_SRC
         miles/MilesAudio.h
@@ -75,6 +79,11 @@ target_link_libraries(wwaudio PRIVATE
 )
 
 target_sources(wwaudio PRIVATE ${WWAUDIO_SRC})
+
+if(W3D_BUILD_OPTION_OPENAL AND NOT W3D_BUILD_OPTION_FFMPEG)
+    target_compile_definitions(wwaudio PRIVATE W3D_AUDIO_WITHOUT_FFMPEG)
+    target_link_libraries(wwaudio PRIVATE mpg123_port)
+endif()
 
 if(TARGET milesstub)
     target_link_libraries(wwaudio PRIVATE milesstub)

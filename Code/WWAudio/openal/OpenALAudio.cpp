@@ -36,6 +36,7 @@
 static constexpr float REVERB_FADE_SECONDS = 0.5F;
 
 // Debug callback for OpenAL errors
+#ifdef AL_DEBUG_OUTPUT_EXT
 static void AL_APIENTRY Debug_Callback(ALenum /* source */, ALenum /* type */, ALuint /* id */,
 	ALenum severity, ALsizei /* length */, [[maybe_unused]] const ALchar* message, void* /* userParam */ ) AL_API_NOEXCEPT17
 {
@@ -55,6 +56,7 @@ static void AL_APIENTRY Debug_Callback(ALenum /* source */, ALenum /* type */, A
 		break;
 	}
 }
+#endif // AL_DEBUG_OUTPUT_EXT
 
 WWAudioClass *WWAudioClass::Create_Instance(bool lite)
 {
@@ -68,8 +70,9 @@ OpenALAudioClass::OpenALAudioClass(bool lite)
 		m_alcDevice(nullptr),
 		m_alcContext(nullptr),
 		m_SpeakerType(W3D_3D_2_SPEAKER),
-		m_CurrentCacheSize(0),
-		m_alGenEffects(nullptr),
+		m_CurrentCacheSize(0)
+#ifdef W3D_AUDIO_EFX
+		, m_alGenEffects(nullptr),
 		m_alDeleteEffects(nullptr),
 		m_alEffecti(nullptr),
 		m_alEffectf(nullptr),
@@ -91,6 +94,7 @@ OpenALAudioClass::OpenALAudioClass(bool lite)
 		m_ReverbFadeTime(0.0F),
 		m_ReverbGainFrom(0.0F),
 		m_ReverbGainCurrent(0.0F)
+#endif
 {
 	_theInstance = this;
 }
@@ -207,12 +211,14 @@ WWAudioClass::DRIVER_TYPE_2D OpenALAudioClass::Open_2D_Device(bool stereo, int b
 
 	// Allocate all the available handles if we were successful
 	if (type != DRIVER2D_ERROR) {
+#ifdef AL_DEBUG_OUTPUT_EXT
 		if (alcIsExtensionPresent(m_alcDevice, "ALC_EXT_debug")) {
 			LPALDEBUGMESSAGECALLBACKEXT alDebugMessageCallbackEXT;
 			LOAD_ALC_PROC(alDebugMessageCallbackEXT);
 			alEnable(AL_DEBUG_OUTPUT_EXT);
 			alDebugMessageCallbackEXT(Debug_Callback, nullptr);
 		}
+#endif
 
 		alDistanceModel(AL_LINEAR_DISTANCE_CLAMPED);
 		if (alGetError() != AL_NO_ERROR) {
@@ -226,8 +232,10 @@ WWAudioClass::DRIVER_TYPE_2D OpenALAudioClass::Open_2D_Device(bool stereo, int b
 
 		Allocate_Handles();
 
+#ifdef W3D_AUDIO_EFX
 		// Optional environmental reverb (does nothing unless enabled).
 		Update_Reverb_State();
+#endif
 
 		ReAssign_Handles();
 	} else {
@@ -247,8 +255,10 @@ void OpenALAudioClass::Close_2D_Device()
 	Release_Handles();
 
 	// EFX objects belong to the context, free them before it goes away.
+#ifdef W3D_AUDIO_EFX
 	Destroy_Reverb();
 	m_ReverbFailed = false;
+#endif
 
 	alcMakeContextCurrent(nullptr);
 
@@ -774,7 +784,7 @@ void OpenALAudioClass::On_Headphone_Mode_Changed()
 		return;
 	}
 
-#ifdef ALC_SOFT_HRTF
+#ifdef W3D_AUDIO_EFX		// has alcResetDeviceSOFT
 	if (!alcIsExtensionPresent(m_alcDevice, "ALC_SOFT_HRTF")) {
 		Log_HRTF_Status();
 		return;
@@ -800,6 +810,7 @@ void OpenALAudioClass::On_Headphone_Mode_Changed()
 //	EFX reverb
 ////////////////////////////////////////////////////////////////////////////////////////////////
 
+#ifdef W3D_AUDIO_EFX
 const EFXEAXREVERBPROPERTIES &OpenALAudioClass::Get_Reverb_Preset(REVERB_ENVIRONMENT env)
 {
 	static const EFXEAXREVERBPROPERTIES _outdoor = EFX_REVERB_PRESET_PLAIN;
@@ -1105,6 +1116,18 @@ void OpenALAudioClass::Update_Environment_Effects(unsigned int milliseconds)
 		m_ReverbFadeElapsed = 0.0F;
 	}
 }
+
+#else
+
+void OpenALAudioClass::On_Reverb_Settings_Changed()
+{
+}
+
+void OpenALAudioClass::Update_Environment_Effects(unsigned int /* milliseconds */)
+{
+}
+
+#endif // W3D_AUDIO_EFX
 
 void OpenALAudioClass::Debug_Describe(char *text, int size)
 {

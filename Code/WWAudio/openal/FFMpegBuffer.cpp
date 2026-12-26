@@ -28,10 +28,12 @@
 #include <cstring>
 #include <string.h>
 
+#ifndef W3D_AUDIO_WITHOUT_FFMPEG
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/frame.h>
 }
+#endif
 
 namespace
 {
@@ -77,8 +79,10 @@ bool FFMpegAudioStreamClass::Open(const char *filename)
 		return false;
 	}
 
+#ifndef W3D_AUDIO_WITHOUT_FFMPEG
 	m_File.Set_Frame_Callback(&FFMpegAudioStreamClass::On_Frame);
 	m_File.Set_User_Data(this);
+#endif
 
 	m_Duration = static_cast<unsigned int>(std::max(m_File.Get_Duration(), 0));
 	m_Rate = static_cast<unsigned int>(std::max(m_File.Get_Sample_Rate(), 0));
@@ -163,7 +167,7 @@ unsigned int FFMpegAudioStreamClass::Read(unsigned char *buffer, unsigned int bu
 			continue;
 		}
 
-		if (m_EOF || !m_File.Decode_Packet()) {
+		if (m_EOF || !Decode_More()) {
 			m_EOF = true;
 			break;
 		}
@@ -172,6 +176,16 @@ unsigned int FFMpegAudioStreamClass::Read(unsigned char *buffer, unsigned int bu
 	return written;
 }
 
+bool FFMpegAudioStreamClass::Decode_More()
+{
+#ifdef W3D_AUDIO_WITHOUT_FFMPEG
+	return m_File.Decode(m_PendingData);
+#else
+	return m_File.Decode_Packet();
+#endif
+}
+
+#ifndef W3D_AUDIO_WITHOUT_FFMPEG
 void FFMpegAudioStreamClass::On_Frame(AVFrame *frame, int /* stream_idx */, int stream_type, void *user_data)
 {
 	FFMpegAudioStreamClass *stream = static_cast<FFMpegAudioStreamClass *>(user_data);
@@ -203,6 +217,8 @@ void FFMpegAudioStreamClass::Append_Frame(AVFrame *frame, int stream_type)
 	m_Bits = bits;
 	m_PendingData.insert(m_PendingData.end(), converted.begin(), converted.end());
 }
+
+#endif // !W3D_AUDIO_WITHOUT_FFMPEG
 
 void FFMpegAudioStreamClass::Compact_Pending()
 {

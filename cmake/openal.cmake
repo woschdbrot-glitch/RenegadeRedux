@@ -1,1 +1,11 @@
-find_package(OpenAL REQUIRED)
+if(EMSCRIPTEN)
+    # The browser's sound through Emscripten's OpenAL, MP3 through its port of mpg123
+    add_library(openal_port INTERFACE)
+    target_link_options(openal_port INTERFACE "-lopenal")
+    add_library(OpenAL::OpenAL ALIAS openal_port)
+    add_library(mpg123_port INTERFACE)
+    target_compile_options(mpg123_port INTERFACE "-sUSE_MPG123=1")
+    target_link_options(mpg123_port INTERFACE "-sUSE_MPG123=1")
+else()
+    find_package(OpenAL REQUIRED)
+endif()

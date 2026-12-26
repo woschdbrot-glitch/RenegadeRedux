@@ -24,7 +24,11 @@
 #ifndef __FFMPEGBUFFER_H
 #define __FFMPEGBUFFER_H
 
+#ifdef W3D_AUDIO_WITHOUT_FFMPEG
+#include "SoundFile.h"
+#else
 #include "FFmpegFile.h"
+#endif
 #include "SoundBuffer.h"
 
 #include <vector>
@@ -52,12 +56,19 @@ public:
 	unsigned int Get_Channels() const { return m_Channels; }
 
 private:
+	bool Decode_More();
+#ifndef W3D_AUDIO_WITHOUT_FFMPEG
 	static void On_Frame(AVFrame *frame, int stream_idx, int stream_type, void *user_data);
 	void Append_Frame(AVFrame *frame, int stream_type);
+#endif
 	void Compact_Pending();
 
 private:
+#ifdef W3D_AUDIO_WITHOUT_FFMPEG
+	SoundFileClass m_File;
+#else
 	FFmpegFile m_File;
+#endif
 	std::vector<unsigned char> m_PendingData;
 	size_t m_PendingOffset;
 	unsigned int m_Duration;

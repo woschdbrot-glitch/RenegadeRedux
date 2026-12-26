@@ -69,7 +69,7 @@ cmake_dependent_option(W3D_BUILD_OPTION_FFMPEG "Build with ffmpeg." OFF "WIN32 O
 add_feature_info(FFMpegBuild W3D_BUILD_OPTION_FFMPEG "Build OpenW3D with FFMpeg")
 
 # Do we want to build with OpenAL/ffmpeg for audio playback?
-cmake_dependent_option(W3D_BUILD_OPTION_OPENAL "Build with openal." ON W3D_BUILD_OPTION_FFMPEG OFF)
+cmake_dependent_option(W3D_BUILD_OPTION_OPENAL "Build with openal." ON "W3D_BUILD_OPTION_FFMPEG OR EMSCRIPTEN" OFF)
 add_feature_info(OpenALBuild W3D_BUILD_OPTION_OPENAL "Build OpenW3D with OpenAL")
 
 # Do we want to build with freetype for font rendering? Windows draws the letters itself.
