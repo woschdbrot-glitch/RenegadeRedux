@@ -249,7 +249,7 @@ void SkyWeather::Update(PhysicsSceneClass *scene, CameraClass *camera)
 		Weather.puddles = 0.0f;
 	}
 	Weather.shelter = nullptr;
-	if ((wanted & 2) != 0 && Weather.wetness > 0.0f) {
+	if (((wanted & 2) != 0 && Weather.wetness > 0.0f) || (wanted & 4) != 0) {
 		Update_Shelter(scene, camera->Get_Position());
 	}
 

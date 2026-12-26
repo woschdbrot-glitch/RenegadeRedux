@@ -48,15 +48,17 @@ bool Device::Ensure_Scene_Targets(void)
 	const bool hdr = Rhi_Get_Enhancement(RhiEnhancement::HDR);
 	const WGPUTextureFormat format = hdr ? WGPUTextureFormat_RGBA16Float : back->Format;
 	const unsigned samples = Rhi_Get_Enhancement(RhiEnhancement::ANTIALIASING) ? ANTIALIASING_SAMPLES : 1;
-	const bool marks = Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION);
+	const bool marks = Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) || Rhi_Get_Enhancement(RhiEnhancement::WEATHER);
 	const bool soft = Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES);
 	const bool water = Rhi_Get_Enhancement(RhiEnhancement::WATER);
-	if (samples == 1 && !hdr && !marks && !soft && !water) {
+	const bool weather = Rhi_Get_Enhancement(RhiEnhancement::WEATHER);
+	const bool behind = water || weather;		// they look at the picture drawn so far
+	if (samples == 1 && !hdr && !marks && !soft && !behind) {
 		Destroy_Scene_Targets();
 		return false;
 	}
 	if (SceneColor.Texture != nullptr && SceneColor.Width == back->Width && SceneColor.Height == back->Height && SceneColor.Samples == samples && SceneColor.Format == format && (SceneMarks.Texture != nullptr) == marks &&
-		(DepthCopy.Texture != nullptr) == (soft || water) && (SceneBehind.Texture != nullptr) == water) {
+		(DepthCopy.Texture != nullptr) == (soft || behind) && (SceneBehind.Texture != nullptr) == behind) {
 		return true;
 	}
 	Destroy_Scene_Targets();
@@ -67,14 +69,14 @@ bool Device::Ensure_Scene_Targets(void)
 	if (marks && !Create_Image(SceneMarks, WGPUTextureFormat_RGBA8Unorm, back->Width, back->Height, 1, readable, samples)) {
 		return false;
 	}
-	if (water && !Create_Image(SceneBehind, format, back->Width, back->Height, 1, readable)) {
+	if (behind && !Create_Image(SceneBehind, format, back->Width, back->Height, 1, readable)) {
 		return false;
 	}
-	if ((soft || water) && !Create_Image(DepthCopy, WGPUTextureFormat_R32Float, back->Width, back->Height, 1, readable)) {
+	if ((soft || behind) && !Create_Image(DepthCopy, WGPUTextureFormat_R32Float, back->Width, back->Height, 1, readable)) {
 		return false;
 	}
 	return Create_Image(SceneColor, format, back->Width, back->Height, 1, samples > 1 ? WGPUTextureUsage_RenderAttachment : readable, samples) &&
-		Create_Image(SceneDepth, WGPUTextureFormat_Depth24PlusStencil8, back->Width, back->Height, 1, marks || soft || water ? readable : WGPUTextureUsage_RenderAttachment, samples);
+		Create_Image(SceneDepth, WGPUTextureFormat_Depth24PlusStencil8, back->Width, back->Height, 1, marks || soft || behind ? readable : WGPUTextureUsage_RenderAttachment, samples);
 }
 
 void Device::Destroy_Scene_Targets(void)
@@ -149,7 +151,7 @@ void Device::SetRenderPhase(RhiRenderPhase phase)
 		return;
 	}
 	Phase = phase;
-	WorldCameraKnown = OpaqueDone = DepthCopyReady = WaterReady = false;
+	WorldCameraKnown = OpaqueDone = DepthCopyReady = WaterReady = CloudsDrawn = false;
 	Drop_Waiting_Water();
 	if (phase == RhiRenderPhase::WORLD) {
 		if (RenderTarget != BackBuffer || !Ensure_Scene_Targets()) {

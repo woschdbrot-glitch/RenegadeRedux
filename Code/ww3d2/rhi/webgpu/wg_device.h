@@ -144,6 +144,7 @@ public:
 	GpuImage Gpu;
 	bool Water = false;		// a water surface
 	bool WaterMirror = false;	// its painted reflection
+	int Sky = 0;			// 1 a layer of clouds, 2 the sun's disc
 	bool Halo = false;		// a glow that sits on its lamp, not a particle
 
 private:
@@ -296,6 +297,9 @@ public:
 	void SetWorldCamera(const D3DMATRIX &view, const D3DMATRIX &projection) override;
 	void SetSunLight(const float *toward_sun) override;
 	void SetSunColor(const float *rgb) override { SunColor[0] = rgb[0]; SunColor[1] = rgb[1]; SunColor[2] = rgb[2]; }
+	int WantsWeather(void) const override;
+	void SetWeather(const RhiWeather &weather) override;
+	float GetSunThroughClouds(const float *eye) const override;
 	void SetDrawLighting(RhiDrawLighting lighting) override { DrawLighting = lighting; }
 	void SetMotionObject(const void *key, const D3DMATRIX *) override { DrawObject = key; }
 	void SetTraceMode(RhiTraceMode mode) override { TraceMode = mode; }
@@ -341,7 +345,7 @@ private:
 	bool Tone_Map(GpuImage &source, GpuImage &target);
 
 	// How the fixed-function shader ends: as in D3D9, or with one of the effects that read the picture behind.
-	enum class Special { NONE, PARTICLE, WATER };
+	enum class Special { NONE, PARTICLE, WATER, CLOUDS };
 
 	// wg_water.cpp
 	struct WaterDraw		// a water surface that waits for the rest of the opaque world
@@ -367,10 +371,22 @@ private:
 	void Swap_State(WaterDraw &draw);
 	void Draw_Waiting_Water(void);
 	void Drop_Waiting_Water(void);
-	bool Prepare_Water(void);
+	bool Prepare_Water(bool picture = true);
 	void Destroy_Water_Targets(void);
 	void Destroy_Water_Resources(void);
 	void Shade_World(void);		// wg_shadows.cpp
+
+	// wg_weather.cpp
+	bool Create_Weather(void);
+	void Destroy_Weather(void);
+	void Write_Weather(const D3DMATRIX &view);
+	int Sky_Draw(void);
+	bool Prepare_Clouds(void);
+	float Cloud_Shadow_Strength(void) const;
+	bool Weather_On_Ground(void) const;
+	void Draw_Weather_On_Ground(void);
+	void Note_Water_Surface(size_t vertex_begin, UINT num_vertices);
+	WGPURenderPipeline Get_Ground_Pipeline(const char *entry);
 
 	// wg_particles.cpp
 	bool Create_Particle_Resources(void);
@@ -535,6 +551,23 @@ private:
 	WGPUBindGroupLayout WaterGroupLayout = nullptr;
 	WGPUPipelineLayout WaterLayout = nullptr;
 	WGPUBindGroup WaterGroup = nullptr;
+
+	// Weather (wg_weather.cpp)
+	RhiWeather Weather;
+	bool WeatherValid = false, WeatherFailed = false;
+	bool CloudsDrawn = false;	// the first of the two layers has come, in this frame
+	float WeatherEye[3] = {};
+	struct WaterBox { float Low[2], High[2], Top; };
+	std::vector<WaterBox> WaterBoxes;		// water surfaces of the level, as far as they were seen
+	GpuImage CloudNoise;
+	std::vector<uint8_t> CloudCoarse;		// a small copy of it for GetSunThroughClouds
+	WGPUBuffer WeatherBuffer = nullptr, ShelterBuffer = nullptr;
+	WGPUSampler CloudSampler = nullptr;
+	WGPUBindGroupLayout CloudGroupLayout = nullptr;
+	WGPUPipelineLayout CloudLayout = nullptr, GroundLayouts[2] = {};
+	WGPUBindGroup CloudGroup = nullptr;
+	WGPUShaderModule GroundModules[2] = {};
+	std::unordered_map<uint64_t, WGPURenderPipeline> GroundPipelines;
 
 	// Shadows and occlusion (wg_shadows.cpp)
 	D3DMATRIX WorldView = {}, WorldProjection = {};

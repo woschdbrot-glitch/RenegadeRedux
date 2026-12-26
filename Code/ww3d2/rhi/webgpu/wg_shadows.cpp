@@ -118,7 +118,7 @@ void Device::SetWorldCamera(const D3DMATRIX &view, const D3DMATRIX &projection)
 	WorldProjection = projection;
 	const bool perspective = std::fabs(projection._34) == 1.0f && projection._43 != 0.0f && projection._11 != 0.0f && projection._22 != 0.0f;
 	WorldCameraKnown = InScene && perspective;
-	if (!InScene || !perspective || SceneMarks.Texture == nullptr || (!Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) && !Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION))) {
+	if (!InScene || !perspective || SceneMarks.Texture == nullptr || (!Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) && !Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) && !Rhi_Get_Enhancement(RhiEnhancement::WEATHER))) {
 		return;
 	}
 	if (Pass != nullptr) {
@@ -151,6 +151,7 @@ void Device::LevelChanged(void)
 {
 	Forget_Kept_Casters();
 	CasterBounds.clear();
+	WaterBoxes.clear();
 }
 
 void Device::Forget_Kept_Casters(void)
@@ -794,7 +795,8 @@ void Device::Shade_World(void)
 		Render_Casters(true);
 	}
 	const bool occlusion = Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION);
-	if ((!SunValid && !occlusion) || !Create_Shading_Layouts() || !Create_Shadow_Maps(1) || !Prepare_Shading_Groups(occlusion)) {
+	const bool weather = Weather_On_Ground();
+	if ((!SunValid && !occlusion && !weather) || !Create_Shading_Layouts() || !Create_Shadow_Maps(1) || !Prepare_Shading_Groups(occlusion)) {
 		return;
 	}
 	if (Encoder == nullptr) {
@@ -832,8 +834,13 @@ void Device::Shade_World(void)
 		Shade(Occlusion[1], ShadingGroups[0], Get_Shading_Pipeline(OcclusionBlurXShader, "fragment_main", format, 1, false), nullptr);
 		Shade(Occlusion[0], ShadingGroups[1], Get_Shading_Pipeline(OcclusionBlurYShader, "fragment_main", format, 1, false), nullptr);
 	}
-	Shade(SceneColor, ShadingGroups[0], Get_Shading_Pipeline(ApplyShader, "fragment_pixels", SceneColor.Format, SceneColor.Samples, true),
-		SceneColor.Samples > 1 ? Get_Shading_Pipeline(ApplyShader, "fragment_samples", SceneColor.Format, SceneColor.Samples, true) : nullptr);
+	if (SunValid || occlusion) {
+		Shade(SceneColor, ShadingGroups[0], Get_Shading_Pipeline(ApplyShader, "fragment_pixels", SceneColor.Format, SceneColor.Samples, true),
+			SceneColor.Samples > 1 ? Get_Shading_Pipeline(ApplyShader, "fragment_samples", SceneColor.Format, SceneColor.Samples, true) : nullptr);
+	}
+	if (weather) {
+		Draw_Weather_On_Ground();
+	}
 }
 
 } // namespace wgrhi

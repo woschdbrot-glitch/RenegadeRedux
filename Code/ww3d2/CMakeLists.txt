@@ -266,6 +266,8 @@ if(EMSCRIPTEN)
             rhi/webgpu/wg_shadows.cpp
             rhi/webgpu/wg_water.cpp
             rhi/webgpu/wg_water_shader.h
+            rhi/webgpu/wg_weather.cpp
+            rhi/webgpu/wg_weather_shader.h
         )
         target_compile_options(ww3d2 PRIVATE --use-port=emdawnwebgpu)
         target_link_options(ww3d2 INTERFACE --use-port=emdawnwebgpu)

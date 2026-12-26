@@ -110,6 +110,7 @@ class cUserOptions
 		static cRegistryInt Hdr;
 		static cRegistryInt EmissiveLights;
 		static cRegistryInt Water;
+		static cRegistryInt Weather;
 		static cRegistryInt Grass;
 		static cRegistryInt Antialiasing;
 		static cRegistryInt FieldOfView;

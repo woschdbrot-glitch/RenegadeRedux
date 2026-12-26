@@ -52,7 +52,7 @@ struct WaterConstants		// struct Water in wg_water_shader.h
 
 bool Device::Is_Water(void) const
 {
-	return SceneBehind.Texture != nullptr && WorldCameraKnown && World_Redirect() && DepthStencil != nullptr && TraceMode == RhiTraceMode::NORMAL &&
+	return Rhi_Get_Enhancement(RhiEnhancement::WATER) && SceneBehind.Texture != nullptr && WorldCameraKnown && World_Redirect() && DepthStencil != nullptr && TraceMode == RhiTraceMode::NORMAL &&
 		RenderStates[D3DRS_ZENABLE] != D3DZB_FALSE && Textures[0] != nullptr && Textures[0]->GetType() == D3DRTYPE_TEXTURE &&
 		static_cast<Texture *>(Textures[0])->Water && (FVF & D3DFVF_POSITION_MASK) == D3DFVF_XYZ &&
 		memcmp(&Transforms[D3DTS_PROJECTION], &WorldProjection, sizeof(D3DMATRIX)) == 0 &&
@@ -152,7 +152,8 @@ void Device::Draw_Waiting_Water(void)
 }
 
 // Copies the picture and its depth, once per frame, and tells the shader about camera, sun and time.
-bool Device::Prepare_Water(void)
+// 'picture': false if only the depth is of interest (wg_weather.cpp).
+bool Device::Prepare_Water(bool picture)
 {
 	if (WaterReady) {
 		return true;
@@ -161,7 +162,9 @@ bool Device::Prepare_Water(void)
 		return false;
 	}
 	End_Rendering();
-	if (SceneColor.Samples > 1) {
+	if (!picture) {
+		// (the copy has something old in it)
+	} else if (SceneColor.Samples > 1) {
 		Resolve_Scene(SceneBehind, true);
 	} else {
 		Blit(SceneBehind.AttachmentView, SceneBehind.Format, SceneBehind.Width, SceneBehind.Height, nullptr, SceneColor, nullptr, false, false);
@@ -230,8 +233,9 @@ bool Device::Prepare_Water(void)
 	c.Depth[0] = p._33 * p._34;
 	c.Depth[1] = p._43;
 	wgpuQueueWriteBuffer(Queue, WaterBuffer, 0, &c, sizeof(c));
-	WaterReady = WaterGroup != nullptr && WaterLayout != nullptr;
-	return WaterReady;
+	const bool ready = WaterGroup != nullptr && WaterLayout != nullptr;
+	WaterReady = ready && picture;
+	return ready;
 }
 
 void Device::Destroy_Water_Targets(void)

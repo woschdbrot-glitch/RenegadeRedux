@@ -69,7 +69,18 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
     - Nicht geprüft: Sonnenglanz (kein geprüfter Blick zeigt ihn), Kamera unter Wasser, Bewegung (nur Standbilder), schwächere Grafikkarten.
     - Kein direkter Vergleich mit dem Raytracing-Wasser von Windows: Das greift in M01 und M03 nicht (in C&C_Islands schon, Ursache
       ungeklärt), und C&C_Islands stürzt im Browser beim Start ab ("memory access out of bounds", auch ohne Wassereffekt; Mehrspieler).
-  - Noch offen in Punkt 5: Wetter, Gras und Bäume, beleuchteter Rauch.
+  - **Wetter** gebaut und geprüft (Bestätigung des Inhabers steht aus). Schalter "Weather" (Vorgabe aus, wirkt nach Neuladen; im Menü an
+    der Stelle von "RT level lighting", in der ini `Weather`), Aufbau siehe Köpfe von `rhi/webgpu/wg_weather.cpp` und
+    `wg_weather_shader.h`: ziehende Wolken, ihre Schatten am Boden, bei Regen nasser Boden mit Pfützen. Ohne Raytracing: ob ein
+    Dach darüber ist, sagt die Karte aus `Combat/skyweather.cpp` (48 m um die Kamera, danach gilt alles als offen).
+    - Geprüft: M01 (4 Blicke, auch alle Effekte zusammen), Tutorial (3 und 8), M13 (8, nur Testansicht) in Chromium, Tutorial auch in
+      Firefox; keine WebGPU-Fehler. Menü geprüft (Chromium). Himmel, Pfützen und Lage der Wolkenschatten gleichen nach Augenschein
+      Windows (`--water on --volumetric-fog on`). Schalter aus: M01 gegen Windows wie zuvor 0,3 %. Windows-Bau und 7 Tests in Ordnung.
+    - Bildrate (Firefox, 2560x1348, RTX 5080, Strand, Regen erzwungen, je zwei Läufe): ohne 1005/990, mit 740/720 Bilder/s (+0,4 ms).
+    - Regen nur erzwungen geprüft (`OPENW3D_CAPTURE_RAIN=1`), nicht an einer Stelle, an der das Spiel ihn selbst auslöst. Nicht
+      geprüft: Bewegung, Innenräume bei Regen, schwächere Grafikkarten. Pfützen liegen auch auf Gras; nach einem Kamerasprung wird
+      der Boden in der Ferne erst nach und nach nass (die Dachkarte füllt sich über rund 75 Bilder).
+  - Noch offen in Punkt 5: Gras und Bäume, beleuchteter Rauch.
 - Vorgemerkt auf seinen Wunsch: die Schatten in einem späteren Schritt noch einmal verschönern (was genau, dann mit ihm klären).
 - Offen: Rest von Punkt 5 sowie Punkte 6 und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
 

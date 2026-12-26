@@ -134,6 +134,8 @@ fn normal_at(p : vec2i, centre : vec3f, sample : i32) -> vec3f {
 }
 )wgsl"
 
+static const char ShadingHeader[] = SHADING_HEADER;		// for wg_weather.cpp
+
 // Ambient occlusion at half the size: how much of the surroundings within the radius is solid. The points tried lie
 // along cosine-weighted directions at evenly spread distances, which gives the same mean as rays that count
 // 1 - distance / radius for what they hit. Writes the open part and the distance (for the filter after it).

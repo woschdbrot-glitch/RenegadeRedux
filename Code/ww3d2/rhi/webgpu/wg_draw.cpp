@@ -24,6 +24,7 @@
 #include "wg_device.h"
 #include "wg_shaders.h"
 #include "wg_water_shader.h"
+#include "wg_weather_shader.h"
 
 #include <algorithm>
 #include <cmath>
@@ -335,7 +336,7 @@ WGPUShaderModule Create_Module(WGPUDevice device, const char *code)
 */
 bool Device::Create_Draw_Resources(void)
 {
-	FfpModule = Create_Module(Dev, (std::string(FfpShader) + WaterShader).c_str());
+	FfpModule = Create_Module(Dev, (std::string(FfpShader) + SceneBehindShader + WaterShader + SkyBindings + CloudShader + SkyShader).c_str());
 	ClearModule = Create_Module(Dev, ClearShader);
 	BlitModule = Create_Module(Dev, BlitShader);
 
@@ -407,6 +408,7 @@ void Device::Destroy_Draw_Resources(void)
 	}
 	Destroy_Particle_Resources();
 	Destroy_Water_Resources();
+	Destroy_Weather();
 	for (auto &item : Pipelines) wgpuRenderPipelineRelease(item.second);
 	for (auto &item : TextureGroups) wgpuBindGroupRelease(item.second);
 	for (auto &item : Samplers) wgpuSamplerRelease(item.second);
@@ -609,7 +611,7 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &c
 	targets[1].format = WGPUTextureFormat_RGBA8Unorm;		// SceneMarks
 	targets[1].writeMask = write_marks ? WGPUColorWriteMask_All : WGPUColorWriteMask_None;
 	fragment.module = FfpModule;
-	fragment.entryPoint = { marks ? "fragment_marked" : special == Special::PARTICLE ? "fragment_soft" : special == Special::WATER ? "fragment_water" : "fragment_main", WGPU_STRLEN };
+	fragment.entryPoint = { marks ? "fragment_marked" : special == Special::PARTICLE ? "fragment_soft" : special == Special::WATER ? "fragment_water" : special == Special::CLOUDS ? "fragment_clouds" : "fragment_main", WGPU_STRLEN };
 	fragment.targetCount = marks ? 2 : 1;
 	fragment.targets = targets;
 
@@ -633,7 +635,7 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &c
 	depth.stencilBack = depth.stencilFront;
 
 	WGPURenderPipelineDescriptor desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-	desc.layout = special == Special::PARTICLE ? SoftLayout : special == Special::WATER ? WaterLayout : Layout;
+	desc.layout = special == Special::PARTICLE ? SoftLayout : special == Special::WATER ? WaterLayout : special == Special::CLOUDS ? CloudLayout : Layout;
 	desc.vertex.module = FfpModule;
 	desc.vertex.entryPoint = { "vertex_main", WGPU_STRLEN };
 	desc.vertex.bufferCount = default_count != 0 ? 2 : 1;
@@ -825,6 +827,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		return D3DERR_INVALIDCALL;
 	}
 
+	Note_Water_Surface(vertex_begin, num_vertices);
 	const bool water = Is_Water();
 	if (water) {
 		if (static_cast<Texture *>(Textures[0])->WaterMirror) {
@@ -834,6 +837,11 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 			Defer_Water(type, base_vertex, min_index, num_vertices, start_index, prim_count);
 			return D3D_OK;
 		}
+	}
+
+	const int sky = Sky_Draw();
+	if (sky == 1) {
+		return D3D_OK;		// one of the two painted cloud layers: both are drawn in one go
 	}
 
 	// The visible part of the viewport (WebGPU doesn't allow one that sticks out of the target).
@@ -921,7 +929,11 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 	}
 	int kind = 0;			// Draw.soft.y in the shader
 	Special special = Special::NONE;
-	if (water && Prepare_Water()) {
+	if (sky == 2 && Prepare_Clouds()) {
+		special = Special::CLOUDS;
+	} else if (sky == 3) {
+		kind = 6;
+	} else if (water && Prepare_Water()) {
 		special = Special::WATER;
 		kind = RenderStates[D3DRS_ALPHABLENDENABLE] == 0 ? 3 : RenderStates[D3DRS_DESTBLEND] == D3DBLEND_ONE ? 4 : 5;
 	} else if (!water && Particle_Kind() != 0 && Copy_Scene_Depth()) {
@@ -977,9 +989,9 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 				continue;
 			}
 			const D3DLIGHT9 &l = Lights[i];
-			if (marks && SunValid && l.Type == D3DLIGHT_DIRECTIONAL) {
+			if (marks && WaterSun[3] > 0.0f && l.Type == D3DLIGHT_DIRECTIONAL) {
 				const float length = std::sqrt(l.Direction.x * l.Direction.x + l.Direction.y * l.Direction.y + l.Direction.z * l.Direction.z);
-				if (length > 1e-6f && -(l.Direction.x * SunDirection[0] + l.Direction.y * SunDirection[1] + l.Direction.z * SunDirection[2]) > 0.99f * length) {
+				if (length > 1e-6f && -(l.Direction.x * WaterSun[0] + l.Direction.y * WaterSun[1] + l.Direction.z * WaterSun[2]) > 0.99f * length) {
 					sun = light_count;
 				}
 			}
@@ -1014,7 +1026,8 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		c.border_color[stage] = To_Vec4(D3DCOLOR(ss[D3DSAMP_BORDERCOLOR]));
 	}
 	c.sampler_misc = { As_Float(SamplerStates[0][D3DSAMP_MIPMAPLODBIAS]), As_Float(SamplerStates[1][D3DSAMP_MIPMAPLODBIAS]), 0.0f, 0.0f };
-	c.soft = { Soft_Fade(), float(kind), kind == 5 && StageStates[0][D3DTSS_TEXTURETRANSFORMFLAGS] == 0 ? 1.0f : 0.0f, 0.0f };
+	c.soft = { Soft_Fade(), float(kind), kind == 6 ? GetSunThroughClouds(nullptr) : kind == 5 && StageStates[0][D3DTSS_TEXTURETRANSFORMFLAGS] == 0 ? 1.0f : 0.0f,
+		Textures[0] != nullptr && Textures[0]->GetType() == D3DRTYPE_TEXTURE && static_cast<Texture *>(Textures[0])->Water ? 1.0f : 0.0f };
 	if (marks) {
 		// (the weapon in first person is drawn with a camera of its own: its depth says nothing about where it is)
 		const bool in_world = TraceMode == RhiTraceMode::NORMAL && memcmp(&view, &WorldView, sizeof(view)) == 0;
@@ -1049,7 +1062,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		BoundTextures = textures;
 	}
 	if (special != Special::NONE) {
-		WGPUBindGroup copies = special == Special::WATER ? WaterGroup : DepthCopyGroup;
+		WGPUBindGroup copies = special == Special::WATER ? WaterGroup : special == Special::CLOUDS ? CloudGroup : DepthCopyGroup;
 		if (copies != BoundSceneCopies) {
 			wgpuRenderPassEncoderSetBindGroup(Pass, 2, copies, 0, nullptr);
 			BoundSceneCopies = copies;

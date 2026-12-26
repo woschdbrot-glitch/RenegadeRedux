@@ -29,7 +29,8 @@
 
 namespace wgrhi {
 
-static const char WaterShader[] = R"wgsl(
+// Looks around in the picture drawn so far (group 2: Prepare_Water). Also for the puddles (wg_weather.cpp).
+static const char SceneBehindShader[] = R"wgsl(
 struct Water {				// WaterConstants in wg_water.cpp
 	to_world : mat4x4f,		// from the camera
 	view_projection : mat4x4f,
@@ -71,22 +72,6 @@ fn water_noise(p : vec2f) -> f32 {
 	let f = fract(p);
 	let u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(water_hash(i), water_hash(i + vec2f(1.0, 0.0)), u.x), mix(water_hash(i + vec2f(0.0, 1.0)), water_hash(i + vec2f(1.0, 1.0)), u.x), u.y);
-}
-
-fn wave_slope(place : vec2f, time : f32, far : f32) -> vec2f {
-	// (bent a little, or the waves would run in rows)
-	let x = place + 2.2 * vec2f(water_noise(place * 0.11 + time * 0.05), water_noise(place * 0.13 + vec2f(37.0, -time * 0.04)));
-	var waves = array<vec4f, 6>(		// direction, length, height (m)
-		vec4f(0.94, 0.34, 9.0, 0.10), vec4f(0.62, -0.78, 6.3, 0.07), vec4f(-0.37, 0.93, 4.1, 0.045),
-		vec4f(0.17, 0.98, 2.7, 0.03), vec4f(0.86, -0.51, 1.1, 0.008), vec4f(-0.71, -0.70, 0.7, 0.005));
-	var slope = vec2f(0.0);
-	for (var i = 0; i < 6; i++) {
-		let wave = waves[i];
-		let k = 6.2831853 / wave.z;
-		let fade = clamp(1.0 - far / (wave.z * 14.0), 0.0, 1.0);		// short ones first: they would flicker
-		slope += wave.xy * (wave.w * k * cos(k * dot(wave.xy, x) - sqrt(9.81 * k) * time) * fade);
-	}
-	return slope;
 }
 
 // The sky in a direction, from the picture: there, or the nearest piece of it above.
@@ -135,6 +120,25 @@ fn mirrored(origin : vec3f, direction : vec3f, noise : f32) -> vec4f {
 		t *= 1.2;
 	}
 	return vec4f(0.0);
+}
+
+)wgsl";
+
+static const char WaterShader[] = R"wgsl(
+fn wave_slope(place : vec2f, time : f32, far : f32) -> vec2f {
+	// (bent a little, or the waves would run in rows)
+	let x = place + 2.2 * vec2f(water_noise(place * 0.11 + time * 0.05), water_noise(place * 0.13 + vec2f(37.0, -time * 0.04)));
+	var waves = array<vec4f, 6>(		// direction, length, height (m)
+		vec4f(0.94, 0.34, 9.0, 0.10), vec4f(0.62, -0.78, 6.3, 0.07), vec4f(-0.37, 0.93, 4.1, 0.045),
+		vec4f(0.17, 0.98, 2.7, 0.03), vec4f(0.86, -0.51, 1.1, 0.008), vec4f(-0.71, -0.70, 0.7, 0.005));
+	var slope = vec2f(0.0);
+	for (var i = 0; i < 6; i++) {
+		let wave = waves[i];
+		let k = 6.2831853 / wave.z;
+		let fade = clamp(1.0 - far / (wave.z * 14.0), 0.0, 1.0);		// short ones first: they would flicker
+		slope += wave.xy * (wave.w * k * cos(k * dot(wave.xy, x) - sqrt(9.81 * k) * time) * fade);
+	}
+	return slope;
 }
 
 @fragment fn fragment_water(in : VertexOut) -> @location(0) vec4f {

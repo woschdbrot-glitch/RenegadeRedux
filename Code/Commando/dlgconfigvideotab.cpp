@@ -722,8 +722,15 @@ DlgConfigEnhancementsTabClass::Disable_Unsupported_Options (void)
 	}
 	if (!Rhi_Supports_Ray_Tracing ()) {
 		Set_Dlg_Item_Text (IDC_WATER_CHECK, Local_Text (U_CHAR("Water *")));
-		for (int control : { IDC_RT_REFLECTIONS_CHECK, IDC_RT_GI_CHECK, IDC_RT_RELIGHT_CHECK }) {
+		for (int control : { IDC_RT_REFLECTIONS_CHECK, IDC_RT_GI_CHECK }) {
 			Enable_Dlg_Item (control, false);
+		}
+		// (its place is free: level lighting needs ray tracing)
+		if (Rhi_Supports_Enhancement (RhiEnhancement::WEATHER)) {
+			Set_Dlg_Item_Text (IDC_RT_RELIGHT_CHECK, Local_Text (U_CHAR("Weather *")));
+			Check_Dlg_Button (IDC_RT_RELIGHT_CHECK, cUserOptions::Weather.Get () != 0);
+		} else {
+			Enable_Dlg_Item (IDC_RT_RELIGHT_CHECK, false);
 		}
 		// These two exist without ray tracing as well, and apply at once then.
 		if (Rhi_Supports_Enhancement (RhiEnhancement::SUN_SHADOWS)) {
@@ -784,7 +791,11 @@ DlgConfigEnhancementsTabClass::On_Destroy (void)
 	}
 	OptionNotes::Set_Restart_Option (cUserOptions::RayTracedReflections, "RayTracedReflections", Is_Dlg_Button_Checked (IDC_RT_REFLECTIONS_CHECK) ? 1 : 0);
 	OptionNotes::Set_Restart_Option (cUserOptions::RayTracedGI, "RayTracedGI", Is_Dlg_Button_Checked (IDC_RT_GI_CHECK) ? 1 : 0);
-	OptionNotes::Set_Restart_Option (cUserOptions::RayTracedRelight, "RayTracedRelight", Is_Dlg_Button_Checked (IDC_RT_RELIGHT_CHECK) ? 1 : 0);
+	if (Rhi_Supports_Enhancement (RhiEnhancement::WEATHER)) {
+		OptionNotes::Set_Restart_Option (cUserOptions::Weather, "Weather", Is_Dlg_Button_Checked (IDC_RT_RELIGHT_CHECK) ? 1 : 0);
+	} else {
+		OptionNotes::Set_Restart_Option (cUserOptions::RayTracedRelight, "RayTracedRelight", Is_Dlg_Button_Checked (IDC_RT_RELIGHT_CHECK) ? 1 : 0);
+	}
 	OptionNotes::Set_Restart_Option (cUserOptions::BumpMaps, "BumpMaps", Is_Dlg_Button_Checked (IDC_BUMP_MAPS_CHECK) ? 1 : 0);
 	OptionNotes::Set_Restart_Option (cUserOptions::SmoothSilhouettes, "SmoothSilhouettes", Is_Dlg_Button_Checked (IDC_SMOOTH_SILHOUETTES_CHECK) ? 1 : 0);
 	OptionNotes::Set_Restart_Option (cUserOptions::SoftParticles, "SoftParticles", Is_Dlg_Button_Checked (IDC_SOFT_PARTICLES_CHECK) ? 1 : 0);
