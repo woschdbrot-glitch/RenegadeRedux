@@ -55,8 +55,9 @@ struct DrawConstants		// struct Draw in wg_shaders.h
 	LightConstants lights[4];
 	Vec4 border_color[2];
 	Vec4 sampler_misc;
+	Vec4 mark;
 };
-static_assert(sizeof(DrawConstants) == 1200, "DrawConstants must match the shader");
+static_assert(sizeof(DrawConstants) == 1216, "DrawConstants must match the shader");
 
 enum { VS_LIGHTING = 1, VS_NORMALIZE = 2, VS_LOCAL_VIEWER = 4, VS_SPECULAR = 8, VS_COLOR_VERTEX = 16, VS_RANGE_FOG = 32,
 	VS_HAS_NORMAL = 64, VS_HAS_DIFFUSE = 128, VS_HAS_SPECULAR = 256, VS_FOG = 512 };
@@ -301,6 +302,22 @@ VertexLayout Decode_FVF(DWORD fvf)
 
 } // namespace
 
+// Where the vertices of a format have a set of (two or more) texture coordinates.
+bool Device::Uv_Offset(DWORD fvf, DWORD set, uint32_t &offset)
+{
+	const VertexLayout layout = Decode_FVF(fvf);
+	if (set >= 4 || layout.TexCoordCounts[set] < 2) {
+		return false;
+	}
+	for (uint32_t i = 0; i < layout.AttributeCount; ++i) {
+		if (layout.Attributes[i].shaderLocation == 4 + set) {
+			offset = uint32_t(layout.Attributes[i].offset);
+			return true;
+		}
+	}
+	return false;
+}
+
 WGPUShaderModule Create_Module(WGPUDevice device, const char *code)
 {
 	WGPUShaderSourceWGSL source = WGPU_SHADER_SOURCE_WGSL_INIT;
@@ -525,7 +542,9 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &c
 	key = Hash(key, uint64_t(has_depth) | (z_test ? 2 | uint64_t(rs[D3DRS_ZWRITEENABLE] != 0) << 2 | uint64_t(rs[D3DRS_ZFUNC]) << 4 : 0));
 	key = Hash(key, uint64_t(uint32_t(bias)) << 32 | slope_bits);
 	const bool coverage = Alpha_To_Coverage(color_target);
-	key = Hash(key, uint64_t(color_target.Format) << 8 | uint64_t(color_target.Samples) << 1 | uint64_t(coverage));
+	const bool marks = Marks(color_target);
+	const bool write_marks = marks && z_test && rs[D3DRS_ZWRITEENABLE] != 0 && !blend && (rs[D3DRS_COLORWRITEENABLE] & 0xF) != 0;
+	key = Hash(key, uint64_t(color_target.Format) << 8 | uint64_t(write_marks) << 7 | uint64_t(marks) << 6 | uint64_t(color_target.Samples) << 1 | uint64_t(coverage));
 	if (stencil) {
 		key = Hash(key, uint64_t(rs[D3DRS_STENCILFAIL]) | uint64_t(rs[D3DRS_STENCILZFAIL]) << 4 | uint64_t(rs[D3DRS_STENCILPASS]) << 8 |
 			uint64_t(rs[D3DRS_STENCILFUNC]) << 12 | uint64_t(rs[D3DRS_STENCILMASK] & 255) << 16 | uint64_t(rs[D3DRS_STENCILWRITEMASK] & 255) << 24);
@@ -576,15 +595,18 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &c
 		blending.color.srcFactor = blending.color.dstFactor = WGPUBlendFactor_One;		// ignored, but has to be so
 	}
 	blending.alpha = blending.color;		// D3D9 without separate alpha blending
-	WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
+	WGPUColorTargetState targets[2] = { WGPU_COLOR_TARGET_STATE_INIT, WGPU_COLOR_TARGET_STATE_INIT };
+	WGPUColorTargetState &target = targets[0];
 	target.format = color_target.Format;
 	target.blend = blend ? &blending : nullptr;
 	target.writeMask = rs[D3DRS_COLORWRITEENABLE] & 0xF;		// same bits
 	WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
+	targets[1].format = WGPUTextureFormat_RGBA8Unorm;		// SceneMarks
+	targets[1].writeMask = write_marks ? WGPUColorWriteMask_All : WGPUColorWriteMask_None;
 	fragment.module = FfpModule;
-	fragment.entryPoint = { "fragment_main", WGPU_STRLEN };
-	fragment.targetCount = 1;
-	fragment.targets = &target;
+	fragment.entryPoint = { marks ? "fragment_marked" : "fragment_main", WGPU_STRLEN };
+	fragment.targetCount = marks ? 2 : 1;
+	fragment.targets = targets;
 
 	WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
 	depth.format = WGPUTextureFormat_Depth24PlusStencil8;
@@ -626,21 +648,23 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &c
 }
 
 // Pipelines of the clears and copies: one triangle over the whole viewport.
-WGPURenderPipeline Device::Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, unsigned samples, WGPUColorWriteMask mask, bool has_depth, bool write_z, bool write_stencil)
+WGPURenderPipeline Device::Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, unsigned samples, WGPUColorWriteMask mask, bool has_depth, bool write_z, bool write_stencil, bool marks)
 {
-	const uint64_t key = Hash(Hash(1, uint64_t(uintptr_t(module)) << 32 | uint64_t(format)), uint64_t(samples) << 8 | uint64_t(mask) << 3 | uint64_t(has_depth) << 2 | uint64_t(write_z) << 1 | uint64_t(write_stencil));
+	const uint64_t key = Hash(Hash(1, uint64_t(uintptr_t(module)) << 32 | uint64_t(format)), uint64_t(marks) << 16 | uint64_t(samples) << 8 | uint64_t(mask) << 3 | uint64_t(has_depth) << 2 | uint64_t(write_z) << 1 | uint64_t(write_stencil));
 	const auto found = Pipelines.find(key);
 	if (found != Pipelines.end()) {
 		return found->second;
 	}
-	WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
-	target.format = format;
-	target.writeMask = mask;
+	WGPUColorTargetState targets[2] = { WGPU_COLOR_TARGET_STATE_INIT, WGPU_COLOR_TARGET_STATE_INIT };
+	targets[0].format = format;
+	targets[0].writeMask = mask;
+	targets[1].format = WGPUTextureFormat_RGBA8Unorm;		// SceneMarks, left as it is
+	targets[1].writeMask = WGPUColorWriteMask_None;
 	WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
 	fragment.module = module;
 	fragment.entryPoint = { "fragment_main", WGPU_STRLEN };
-	fragment.targetCount = 1;
-	fragment.targets = &target;
+	fragment.targetCount = marks ? 2 : 1;
+	fragment.targets = targets;
 	WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
 	depth.format = WGPUTextureFormat_Depth24PlusStencil8;
 	depth.depthWriteEnabled = write_z ? WGPUOptionalBool_True : WGPUOptionalBool_False;
@@ -677,7 +701,7 @@ void Device::Clear_Part(const D3DRECT &area, DWORD flags, D3DCOLOR color, float 
 	ClearConstants constants = { To_Vec4(color), { std::clamp(z, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f } };
 	memcpy(Allocate(Constants, sizeof(DrawConstants), CONSTANTS_ALIGNMENT, offset), &constants, sizeof(constants));
 	wgpuRenderPassEncoderSetPipeline(Pass, Create_Pass_Pipeline(ClearModule, Color_Target()->Format, Color_Target()->Samples,
-		(flags & D3DCLEAR_TARGET) ? WGPUColorWriteMask_All : WGPUColorWriteMask_None, DepthStencil != nullptr, (flags & D3DCLEAR_ZBUFFER) != 0, (flags & D3DCLEAR_STENCIL) != 0));
+		(flags & D3DCLEAR_TARGET) ? WGPUColorWriteMask_All : WGPUColorWriteMask_None, DepthStencil != nullptr, (flags & D3DCLEAR_ZBUFFER) != 0, (flags & D3DCLEAR_STENCIL) != 0, Marks(*Color_Target())));
 	wgpuRenderPassEncoderSetBindGroup(Pass, 0, ConstantsGroup, 1, &offset);
 	wgpuRenderPassEncoderSetBindGroup(Pass, 1, Get_Texture_Group(Dummy, Dummy, Get_Sampler(0), Get_Sampler(0)), 0, nullptr);
 	wgpuRenderPassEncoderSetStencilReference(Pass, stencil & 255);
@@ -838,11 +862,6 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 	if (vertices != nullptr) Stream->Storage.Get_Static(WGPUBufferUsage_Vertex);
 	if (indices != nullptr) Indices->Storage.Get_Static(WGPUBufferUsage_Index);
 
-	WGPURenderPipeline pipeline = Get_Pipeline(type, *target);
-	if (pipeline == nullptr) {
-		return D3D_OK;
-	}
-
 	uint32_t vertex_offset = StreamOffset;
 	int32_t first_vertex = base_vertex;
 	if (vertices == nullptr) {
@@ -866,6 +885,27 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		}
 		indices = Geometry.Gpu;
 		first_index = index_offset / index_size;
+	}
+
+	const bool marks = Marks(*target);
+	if (marks) {
+		ShadowCaster caster;
+		caster.Vertices = vertices;
+		caster.Indices = indices;
+		caster.VertexOffset = vertex_offset;
+		caster.FirstIndex = first_index;
+		caster.IndexCount = index_count;
+		caster.FirstVertex = first_vertex;
+		caster.Topology = type;
+		caster.Wide = index_size == 4;
+		Note_Caster(caster, vertex_begin, num_vertices);
+	}
+	if (TraceMode == RhiTraceMode::SHADOW_ONLY) {
+		return D3D_OK;
+	}
+	WGPURenderPipeline pipeline = Get_Pipeline(type, *target);
+	if (pipeline == nullptr) {
+		return D3D_OK;
 	}
 
 	/*
@@ -905,12 +945,19 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 	if (fog && fog_mode != D3DFOG_NONE) vs |= VS_FOG;
 
 	int light_count = 0;		// in camera space
+	int sun = -1;
 	if (vs & VS_LIGHTING) {
 		for (int i = 0; i < 8 && light_count < 4; ++i) {
 			if (!LightEnabled[i]) {
 				continue;
 			}
 			const D3DLIGHT9 &l = Lights[i];
+			if (marks && SunValid && l.Type == D3DLIGHT_DIRECTIONAL) {
+				const float length = std::sqrt(l.Direction.x * l.Direction.x + l.Direction.y * l.Direction.y + l.Direction.z * l.Direction.z);
+				if (length > 1e-6f && -(l.Direction.x * SunDirection[0] + l.Direction.y * SunDirection[1] + l.Direction.z * SunDirection[2]) > 0.99f * length) {
+					sun = light_count;
+				}
+			}
 			LightConstants &out = c.lights[light_count++];
 			out.diffuse = To_Vec4(l.Diffuse);
 			out.specular = To_Vec4(l.Specular);
@@ -942,6 +989,12 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		c.border_color[stage] = To_Vec4(D3DCOLOR(ss[D3DSAMP_BORDERCOLOR]));
 	}
 	c.sampler_misc = { As_Float(SamplerStates[0][D3DSAMP_MIPMAPLODBIAS]), As_Float(SamplerStates[1][D3DSAMP_MIPMAPLODBIAS]), 0.0f, 0.0f };
+	if (marks) {
+		// (the weapon in first person is drawn with a camera of its own: its depth says nothing about where it is)
+		const bool in_world = TraceMode == RhiTraceMode::NORMAL && memcmp(&view, &WorldView, sizeof(view)) == 0;
+		const bool lit_now = DrawLighting == RhiDrawLighting::DYNAMIC || (Stream->Desc.Usage & D3DUSAGE_DYNAMIC) != 0;
+		c.mark = { float(sun), !in_world ? 0.0f : lit_now ? 1.0f : 0.5f, 0.5f, !lit_now || (vs & VS_LIGHTING) ? 1.0f : 0.0f };
+	}
 	c.ps_flags = { RenderStates[D3DRS_ALPHATESTENABLE] ? int(RenderStates[D3DRS_ALPHAFUNC]) : 0, fog ? 1 : 0, RenderStates[D3DRS_SPECULARENABLE] ? 1 : 0, Alpha_To_Coverage(*target) ? 1 : 0 };
 
 	uint32_t constants_offset = LastConstants;

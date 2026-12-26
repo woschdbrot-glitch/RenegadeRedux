@@ -325,6 +325,9 @@ public:
 	// True while the backend draws ray traced sun shadows: the engine then skips its projected
 	// shadow textures of dynamic objects, which would double them.
 	virtual bool HasRayTracedShadows() const { return false; }
+	// True while the backend needs the casters that aren't drawn (RhiTraceMode::SHADOW_ONLY) before the world, and
+	// those out of sight too: it draws shadow maps, which must be complete when the opaque world is.
+	virtual bool WantsShadowCastersFirst() const { return false; }
 	// How the following draws take part in ray traced effects: normally; SHADOW_ONLY: not drawn at all, but
 	// they cast shadows and show in reflections (the player's own body in first person); VIEW_MODEL: drawn,
 	// but they cast nothing (the weapon in first person).
@@ -419,7 +422,7 @@ bool Rhi_Get_Ray_Traced_GI(void);
 void Rhi_Set_Ray_Traced_Relight(bool on);
 bool Rhi_Get_Ray_Traced_Relight(void);
 // Vulkan rendering enhancements (Video options / command line); read when the device is created.
-enum class RhiEnhancement { BUMP_MAPS, SMOOTH_SILHOUETTES, SOFT_PARTICLES, VOLUMETRIC_FOG, DYNAMIC_LIGHTS, HDR, EMISSIVE_LIGHTS, WATER, MOTION_BLUR, DEPTH_OF_FIELD, VOLUMETRIC_SMOKE, GRASS, ANTIALIASING, COUNT };
+enum class RhiEnhancement { BUMP_MAPS, SMOOTH_SILHOUETTES, SOFT_PARTICLES, VOLUMETRIC_FOG, DYNAMIC_LIGHTS, HDR, EMISSIVE_LIGHTS, WATER, MOTION_BLUR, DEPTH_OF_FIELD, VOLUMETRIC_SMOKE, GRASS, ANTIALIASING, SUN_SHADOWS, AMBIENT_OCCLUSION, COUNT };	// the last two: without ray tracing
 void Rhi_Set_Enhancement(RhiEnhancement which, bool on);
 bool Rhi_Get_Enhancement(RhiEnhancement which);
 // What the backend can do (implemented per backend). The options menu greys out what it can't.

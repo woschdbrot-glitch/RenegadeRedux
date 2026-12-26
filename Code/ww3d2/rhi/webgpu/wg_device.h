@@ -39,6 +39,7 @@
 #include <atomic>
 #include <cstdint>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace wgrhi {
@@ -166,7 +167,10 @@ public:
 	HRESULT Lock(UINT offset, UINT size, void **data);
 	WGPUBuffer Get_Static(WGPUBufferUsage usage);	// null: copy the part
 
+	uint32_t Get_Version(void) const { return uint32_t(Version); }
+
 	std::vector<uint8_t> Data;
+	const uint32_t Id;		// never reused
 
 private:
 	Device *Dev;
@@ -286,6 +290,17 @@ public:
 	HRESULT FilterTexture(RhiBaseTexture *texture, UINT src_level, DWORD filter) override;
 
 	void SetRenderPhase(RhiRenderPhase phase) override;
+	void SetWorldCamera(const D3DMATRIX &view, const D3DMATRIX &projection) override;
+	void SetSunLight(const float *toward_sun) override;
+	void SetDrawLighting(RhiDrawLighting lighting) override { DrawLighting = lighting; }
+	void SetMotionObject(const void *key, const D3DMATRIX *) override { DrawObject = key; }
+	void SetTraceMode(RhiTraceMode mode) override { TraceMode = mode; }
+	bool HasRayTracedShadows(void) const override { return Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS); }	// shadow maps, but the engine's part is the same
+	bool WantsShadowCastersFirst(void) const override { return HasRayTracedShadows(); }
+	void OpaqueWorldDone(void) override;
+	void LevelChanged(void) override;
+
+	static const int CASCADES = 3;		// shadow maps of growing size
 
 	// For the resources (wg_resources.cpp)
 	bool Create_Image(GpuImage &image, WGPUTextureFormat format, unsigned width, unsigned height, unsigned levels, WGPUTextureUsage usage, unsigned samples = 1);
@@ -320,10 +335,55 @@ private:
 	void Filter(WGPUShaderModule module, GpuImage &target, GpuImage &source0, GpuImage &source1, float p0, float p1, float p2, float p3);
 	bool Tone_Map(GpuImage &source, GpuImage &target);
 
+	// wg_shadows.cpp
+	struct Sphere { float Centre[3], Radius; };
+	struct ShadowCaster		// a draw that casts a shadow
+	{
+		WGPUBuffer Vertices = nullptr, Indices = nullptr;
+		WGPUBindGroup Textures = nullptr;		// with holes (alpha test)
+		uint32_t VertexOffset = 0, Stride = 0, UvOffset = 0, FirstIndex = 0, IndexCount = 0;
+		int32_t FirstVertex = 0;
+		D3DPRIMITIVETYPE Topology = D3DPT_TRIANGLELIST;
+		bool Wide = false;			// 32 bit indices
+		bool Moving = false;		// not part of the prelit level
+		float Alpha[2] = {};		// compare function, reference
+		D3DMATRIX World = {};
+		float Centre[3] = {}, Radius = 0.0f;	// in the world
+	};
+	struct KeptCaster		// a piece of the level, also while out of sight
+	{
+		VertexBuffer *Vertices = nullptr;
+		IndexBuffer *Indices = nullptr;
+		Texture *Image = nullptr;
+		WGPUSampler Sampler = nullptr;
+		uint32_t VertexVersion = 0, IndexVersion = 0;
+		uint64_t LastFrame = 0;
+		ShadowCaster Caster;
+	};
+	bool Marks(const GpuImage &target) const { return Marking && &target == &SceneColor; }
+	static bool Uv_Offset(DWORD fvf, DWORD set, uint32_t &offset);		// wg_draw.cpp
+	void Place_Cascades(void);
+	bool Create_Shading_Layouts(void);
+	bool Create_Shadow_Maps(unsigned size);
+	bool Create_Shadow_Resources(void);
+	void Destroy_Shadow_Resources(void);
+	void Note_Caster(ShadowCaster &caster, size_t vertex_begin, UINT num_vertices);
+	void Add_Kept_Casters(void);
+	static void Release_Kept(KeptCaster &kept);
+	void Forget_Kept_Casters(void);
+	void Drop_Pending_Casters(void);
+	bool In_Cascade(const ShadowCaster &caster, int cascade) const;
+	bool Reaches_Shadows(const ShadowCaster &caster) const;
+	WGPURenderPipeline Get_Shadow_Pipeline(const ShadowCaster &caster);
+	void Render_Casters(bool all);
+	WGPURenderPipeline Get_Shading_Pipeline(const char *code, const char *entry, WGPUTextureFormat format, unsigned samples, bool multiply);
+	bool Prepare_Shading_Groups(bool occlusion);
+	void Shade(GpuImage &target, WGPUBindGroup group, WGPURenderPipeline first, WGPURenderPipeline second);
+
 	// wg_draw.cpp
 	bool Create_Draw_Resources(void);
 	void Destroy_Draw_Resources(void);
-	WGPURenderPipeline Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, unsigned samples, WGPUColorWriteMask mask, bool depth, bool write_z, bool write_stencil);
+	WGPURenderPipeline Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, unsigned samples, WGPUColorWriteMask mask, bool depth, bool write_z, bool write_stencil, bool marks = false);
 	uint8_t *Allocate(Ring &ring, size_t size, size_t alignment, uint32_t &offset);
 	bool Fits(size_t geometry_bytes) const;
 	bool Alpha_To_Coverage(const GpuImage &target) const;
@@ -409,6 +469,41 @@ private:
 	static const int BLOOM_LEVELS = 6;
 	GpuImage BloomDown[BLOOM_LEVELS], BloomUp[BLOOM_LEVELS];
 	float Ramp[64][4];
+
+	// Shadows and occlusion (wg_shadows.cpp)
+	D3DMATRIX WorldView = {}, WorldProjection = {};
+	RhiDrawLighting DrawLighting = RhiDrawLighting::UNKNOWN;
+	RhiTraceMode TraceMode = RhiTraceMode::NORMAL;
+	const void *DrawObject = nullptr;
+	bool Marking = false;		// the opaque world is being drawn: SceneMarks is a target too
+	bool ClearMarks = false;
+	GpuImage SceneMarks;
+	GpuImage Occlusion[2];		// half size
+	bool SunValid = false;		// shadows are on in this frame
+	float SunDirection[3] = {};
+	D3DMATRIX CascadeFromWorld[CASCADES] = {};
+	float CascadeRadius[CASCADES] = {};
+	float ShadowDepth = 1.0f;
+	uint64_t ShadowFrame = 0;
+	unsigned ClearedLayers = 0;
+	Ring Casters;
+	std::vector<ShadowCaster> PendingCasters;
+	std::vector<uint32_t> CasterOrder;
+	std::unordered_set<uint64_t> NotedCasters;
+	std::unordered_map<uint64_t, KeptCaster> Kept;
+	std::unordered_map<uint64_t, Sphere> CasterBounds;
+	WGPUTexture ShadowMaps = nullptr;
+	WGPUTextureView ShadowMapsView = nullptr, ShadowLayerViews[CASCADES * 2] = {};
+	unsigned ShadowMapSize = 0;
+	WGPUShaderModule ShadowModule = nullptr;
+	WGPUSampler ShadowSampler = nullptr;
+	WGPUBuffer CascadeBuffer = nullptr, ShadingBuffer = nullptr;
+	WGPUBindGroupLayout CasterLayout = nullptr, ShadingLayouts[2] = {};
+	WGPUPipelineLayout CasterPipelineLayout = nullptr, ShadingPipelineLayouts[2] = {};
+	WGPUBindGroup CasterGroup = nullptr, ShadingGroups[2] = {};
+	uint64_t ShadingGroupsFor = 0;
+	std::unordered_map<uint64_t, WGPURenderPipeline> ShadowPipelines;
+	std::unordered_map<uint64_t, WGPUShaderModule> ShadingModules;
 
 	// D3D9 state
 	D3DMATRIX Transforms[512];

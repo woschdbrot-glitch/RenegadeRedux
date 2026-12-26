@@ -114,6 +114,8 @@
 #include "camerashakesystem.h"
 #include "lightenvironment.h"
 #include "dx8wrapper.h"
+#include "dx8renderer.h"
+#include "colmath.h"
 #include "physresourcemgr.h"
 #include "phys3.h"
 
@@ -1254,6 +1256,10 @@ void PhysicsSceneClass::Customized_Render(RenderInfoClass & rinfo)
 {
 	WWPROFILE("PhysicsSceneClass::Render");
 
+	if (DX8Wrapper::Wants_Shadow_Casters_First()) {
+		Render_Hidden_Shadow_Casters(rinfo);
+	}
+
 	/*
 	** Render the normal models
 	*/
@@ -1460,6 +1466,52 @@ void PhysicsSceneClass::Render_Objects(
 		for (it.First(dyn_list); !it.Is_Done(); it.Next()) {
 			Render_Object(rinfo,it.Peek_Obj());
 		}
+	}
+}
+
+
+/***********************************************************************************************
+ * PhysicsSceneClass::Render_Hidden_Shadow_Casters -- objects out of sight whose shadow may be *
+ * seen: handed to the renderer as casters only (OpenW3D, for renderers with shadow maps).      *
+ *=============================================================================================*/
+void PhysicsSceneClass::Render_Hidden_Shadow_Casters(RenderInfoClass & rinfo)
+{
+	const float RANGE = 60.0f;			// around the camera
+	const float SHADOW_LENGTH = 25.0f;
+
+	Vector3 sun;
+	Get_Sun_Light_Vector(&sun);
+	if (!Is_Sun_Light_Enabled() || sun.Length2() < 1e-6f) {
+		return;
+	}
+	sun.Normalize();
+
+	NonRefPhysListClass list;
+	Collect_Objects(AABoxClass(rinfo.Camera.Get_Position(),Vector3(RANGE,RANGE,RANGE)),false,true,&list);
+
+	bool any = false;
+	NonRefPhysListIterator it(&list);
+	for (it.First(); !it.Is_Done(); it.Next()) {
+		PhysClass * obj = it.Peek_Obj();
+		if (obj->Peek_Model() == nullptr || !obj->Peek_Model()->Is_Not_Hidden_At_All() || !obj->Is_In_The_Sun() || VisibleDynamicObjectList.Contains(obj)) {
+			continue;
+		}
+		AABoxClass box = obj->Peek_Model()->Get_Bounding_Box();
+		if (box.Extent.Length2() < 0.1f) {
+			continue;
+		}
+		AABoxClass far_end = box;
+		far_end.Center += sun * SHADOW_LENGTH;
+		box.Add_Box(far_end);
+		if (CollisionMath::Overlap_Test(rinfo.Camera.Get_Frustum(),box) != CollisionMath::OUTSIDE) {
+			Render_Object(rinfo,obj);
+			any = true;
+		}
+	}
+	if (any) {
+		DX8Wrapper::Set_Trace_Mode(RhiTraceMode::SHADOW_ONLY);
+		TheDX8MeshRenderer.Flush();
+		DX8Wrapper::Set_Trace_Mode(RhiTraceMode::NORMAL);
 	}
 }
 

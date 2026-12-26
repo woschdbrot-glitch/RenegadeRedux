@@ -68,6 +68,7 @@ struct Draw {
 	lights : array<Light, 4>,
 	border_color : array<vec4f, 2>,
 	sampler_misc : vec4f,	// mip level bias of both stages
+	mark : vec4f,			// for SceneMarks: the sun among the lights (-1: none), kind of surface, share of the sun if prelit, occlusion
 }
 
 @group(0) @binding(0) var<uniform> d : Draw;
@@ -105,6 +106,7 @@ struct VertexOut {
 	@location(2) tex0 : vec4f,
 	@location(3) tex1 : vec4f,
 	@location(4) view_position : vec3f,		// fog is evaluated per pixel
+	@location(5) sun : f32,					// part of the diffuse colour that comes from the sun
 }
 
 fn vs(flag : i32) -> bool { return (d.vs_flags.x & flag) != 0; }
@@ -167,6 +169,7 @@ fn texture_coords(stage : i32, input : array<vec4f, 4>, position : vec3f, normal
 		var ambient_sum = vec3f(0.0);
 		var diffuse_sum = vec3f(0.0);
 		var specular_sum = vec3f(0.0);
+		var sun_sum = vec3f(0.0);
 		let n = normal / max(length(normal), 1e-10);
 		var to_viewer = vec3f(0.0, 0.0, -1.0);
 		if (vs(VS_LOCAL_VIEWER)) {
@@ -199,6 +202,9 @@ fn texture_coords(stage : i32, input : array<vec4f, 4>, position : vec3f, normal
 			let n_dot_l = max(dot(n, l), 0.0);
 			ambient_sum += attenuation * light.ambient.rgb;
 			diffuse_sum += attenuation * n_dot_l * light.diffuse.rgb;
+			if (i == i32(d.mark.x)) {
+				sun_sum = attenuation * n_dot_l * light.diffuse.rgb;
+			}
 			if (vs(VS_SPECULAR) && n_dot_l > 0.0) {
 				let h = normalize(l + to_viewer);
 				specular_sum += attenuation * pow(max(dot(n, h), 1e-10), d.misc.x) * light.specular.rgb;
@@ -206,6 +212,9 @@ fn texture_coords(stage : i32, input : array<vec4f, 4>, position : vec3f, normal
 		}
 		out.diffuse = clamp(vec4f(m_emissive.rgb + m_ambient.rgb * (d.global_ambient.rgb + ambient_sum) + m_diffuse.rgb * diffuse_sum, m_diffuse.a), vec4f(0.0), vec4f(1.0));
 		out.specular = clamp(vec4f(m_specular.rgb * specular_sum, 0.0), vec4f(0.0), vec4f(1.0));
+		let luma = vec3f(0.299, 0.587, 0.114);
+		let shaded = clamp(m_emissive.rgb + m_ambient.rgb * (d.global_ambient.rgb + ambient_sum) + m_diffuse.rgb * (diffuse_sum - sun_sum), vec3f(0.0), vec3f(1.0));
+		out.sun = 1.0 - dot(shaded, luma) / max(dot(out.diffuse.rgb, luma), 1e-4);
 	} else {
 		out.diffuse = select(vec4f(1.0), in_diffuse, vs(VS_HAS_DIFFUSE));
 		out.specular = select(vec4f(0.0), in_specular, vs(VS_HAS_SPECULAR));
@@ -342,7 +351,7 @@ fn alpha_test(alpha : f32) -> bool {
 	}
 }
 
-@fragment fn fragment_main(in : VertexOut) -> @location(0) vec4f {
+fn shade(in : VertexOut) -> vec4f {
 	let op0 = d.stage_color[0].x;
 	let op1 = d.stage_color[1].x;
 
@@ -395,6 +404,17 @@ fn alpha_test(alpha : f32) -> bool {
 		color.a = clamp((color.a - border) / alpha_step + 0.5, 0.0, 1.0);
 	}
 	return color;
+}
+
+@fragment fn fragment_main(in : VertexOut) -> @location(0) vec4f { return shade(in); }
+
+// The opaque world with shadows or occlusion on: also notes what they may take away (wg_shadow_shaders.h).
+struct Marked { @location(0) color : vec4f, @location(1) mark : vec4f }
+
+@fragment fn fragment_marked(in : VertexOut) -> Marked {
+	let through_fog = select(1.0, fog_factor(in.view_position), d.ps_flags.y != 0);
+	let sun = select(clamp(in.sun, 0.0, 1.0), d.mark.z, d.mark.y < 0.75);
+	return Marked(shade(in), vec4f(sun * through_fog, d.mark.w * through_fog, d.mark.y, 1.0));
 }
 )wgsl";
 

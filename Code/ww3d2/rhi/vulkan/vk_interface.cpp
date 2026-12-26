@@ -195,7 +195,7 @@ private:
 } // namespace vkrhi
 
 // Antialiasing is the upscalers' work here (at 100% render scale).
-bool Rhi_Supports_Enhancement(RhiEnhancement which) { return which != RhiEnhancement::ANTIALIASING; }
+bool Rhi_Supports_Enhancement(RhiEnhancement which) { return which < RhiEnhancement::ANTIALIASING; }
 bool Rhi_Supports_Ray_Tracing(void) { return true; }
 bool Rhi_Supports_Upscalers(void) { return true; }
 bool Rhi_Size_Follows_Window(void) { return false; }

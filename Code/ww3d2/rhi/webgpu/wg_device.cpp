@@ -170,6 +170,7 @@ Device::~Device()
 	RenderTarget = DepthStencil = nullptr;
 	Destroy_Image(FittingDepth);
 	Destroy_Scene_Targets();
+	Destroy_Shadow_Resources();
 	Destroy_Draw_Resources();
 	Flush();
 	if (Canvas != nullptr) {
@@ -225,6 +226,7 @@ HRESULT Device::Reset(D3DPRESENT_PARAMETERS *params)
 {
 	Flush();
 	InScene = false;
+	Marking = false;
 	Phase = RhiRenderPhase::DEFAULT;
 	Params = *params;
 	Set_Default_State();
@@ -364,7 +366,8 @@ bool Device::Begin_Rendering(void)
 		Encoder = wgpuDeviceCreateCommandEncoder(Dev, nullptr);
 	}
 
-	WGPURenderPassColorAttachment color_attachment = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
+	WGPURenderPassColorAttachment color_attachments[2] = { WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT, WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT };
+	WGPURenderPassColorAttachment &color_attachment = color_attachments[0];
 	color_attachment.view = color->AttachmentView;
 	color_attachment.loadOp = (PendingClear & D3DCLEAR_TARGET) ? WGPULoadOp_Clear : WGPULoadOp_Load;
 	color_attachment.storeOp = WGPUStoreOp_Store;
@@ -381,7 +384,14 @@ bool Device::Begin_Rendering(void)
 	}
 	WGPURenderPassDescriptor desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
 	desc.colorAttachmentCount = 1;
-	desc.colorAttachments = &color_attachment;
+	desc.colorAttachments = color_attachments;
+	if (Marks(*color)) {
+		color_attachments[1].view = SceneMarks.AttachmentView;
+		color_attachments[1].loadOp = ClearMarks ? WGPULoadOp_Clear : WGPULoadOp_Load;
+		color_attachments[1].storeOp = WGPUStoreOp_Store;
+		desc.colorAttachmentCount = 2;
+		ClearMarks = false;
+	}
 	desc.depthStencilAttachment = depth != nullptr ? &depth_attachment : nullptr;
 	Pass = wgpuCommandEncoderBeginRenderPass(Encoder, &desc);
 	PendingClear = 0;
@@ -405,7 +415,8 @@ void Device::End_Rendering(void)
 void Device::Flush(void)
 {
 	End_Rendering();
-	for (Ring *ring : { &Geometry, &Constants }) {
+	Render_Casters(false);		// their vertices may be in the ring
+	for (Ring *ring : { &Geometry, &Constants, &Casters }) {
 		if (ring->Used != 0) {
 			wgpuQueueWriteBuffer(Queue, ring->Gpu, 0, ring->Cpu.data(), (ring->Used + 3) & ~size_t(3));
 			ring->Used = 0;

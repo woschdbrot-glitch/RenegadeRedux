@@ -896,6 +896,19 @@ void 	CombatManager::Think()
 }
 
 /*
+** The player's own body is hidden in first person: ray traced effects and shadow maps still get it, for its shadow.
+*/
+static void Render_Hidden_Star( SoldierGameObj * star, CameraClass & camera )
+{
+	RenderInfoClass rinfo( camera );
+	star->Peek_Model()->Set_Hidden( false );
+	DX8Wrapper::Set_Trace_Mode( RhiTraceMode::SHADOW_ONLY );
+	WW3D::Render( *star->Peek_Model(), rinfo );
+	DX8Wrapper::Set_Trace_Mode( RhiTraceMode::NORMAL );
+	star->Peek_Model()->Set_Hidden( true );
+}
+
+/*
 **
 */
 void CombatManager::Render()
@@ -966,21 +979,20 @@ void CombatManager::Render()
 			TransientLights::Submit();	// muzzle flashes and explosions
 			BlastEffects::Submit();
 			VehicleDazzleClass::Set_Lamp_Brightness( 0.22f + 0.78f * TransientLights::Get_Headlight_Need() );
+			SoldierGameObj * star = COMBAT_STAR;
+			const bool hidden_star = DX8Wrapper::Has_Ray_Traced_Shadows() && star != nullptr && star->Peek_Model() != nullptr && star->Get_Vehicle() == nullptr &&
+				star->Peek_Model()->Is_Hidden() && !star->Is_Stealthed() &&
+				( CombatMode == COMBAT_MODE_FIRST_PERSON || CombatMode == COMBAT_MODE_SNIPING );
+			const bool casters_first = DX8Wrapper::Wants_Shadow_Casters_First();
+			if ( hidden_star && casters_first ) {
+				Render_Hidden_Star( star, *MainCamera );
+			}
 			DX8MeshRendererClass::Set_View_Model( WeaponViewClass::Peek_Model(), WeaponViewClass::Is_Widened() );
 			WW3D::Render(COMBAT_SCENE, MainCamera);
 			DX8MeshRendererClass::Set_View_Model( nullptr );
 
-			// The player's own body is hidden in first person: ray traced effects still get it, for its shadow.
-			SoldierGameObj * star = COMBAT_STAR;
-			if ( DX8Wrapper::Has_Ray_Traced_Shadows() && star != nullptr && star->Peek_Model() != nullptr && star->Get_Vehicle() == nullptr &&
-				 star->Peek_Model()->Is_Hidden() && !star->Is_Stealthed() &&
-				 ( CombatMode == COMBAT_MODE_FIRST_PERSON || CombatMode == COMBAT_MODE_SNIPING ) ) {
-				RenderInfoClass rinfo( *MainCamera );
-				star->Peek_Model()->Set_Hidden( false );
-				DX8Wrapper::Set_Trace_Mode( RhiTraceMode::SHADOW_ONLY );
-				WW3D::Render( *star->Peek_Model(), rinfo );
-				DX8Wrapper::Set_Trace_Mode( RhiTraceMode::NORMAL );
-				star->Peek_Model()->Set_Hidden( true );
+			if ( hidden_star && !casters_first ) {
+				Render_Hidden_Star( star, *MainCamera );
 			}
 		}
 

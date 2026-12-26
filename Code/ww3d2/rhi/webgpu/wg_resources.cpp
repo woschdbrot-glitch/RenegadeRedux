@@ -350,8 +350,11 @@ GpuImage *Texture::Prepare_For_Sampling(void)
 /*
 ** Buffers
 */
+static uint32_t NextBufferId = 1;
+
 Buffer::Buffer(Device *device, UINT length, DWORD usage) :
 	Data((size_t(length) + 3) & ~size_t(3)),
+	Id(NextBufferId++),
 	Dev(device),
 	Streamed((usage & D3DUSAGE_DYNAMIC) != 0)
 {

@@ -460,6 +460,7 @@ public:
 	static void Set_Draw_Lighting(RhiDrawLighting lighting) { if (D3DDevice) D3DDevice->SetDrawLighting(lighting); }
 	static void Set_Trace_Mode(RhiTraceMode mode) { if (D3DDevice) D3DDevice->SetTraceMode(mode); }
 	static bool Has_Ray_Traced_Shadows(void) { return D3DDevice != nullptr && D3DDevice->HasRayTracedShadows(); }
+	static bool Wants_Shadow_Casters_First(void) { return D3DDevice != nullptr && D3DDevice->WantsShadowCastersFirst(); }
 	static RhiInterface* _Get_D3D8() { return D3DInterface; }
 
 	static const DX8Caps*	Get_Current_Caps() { WWASSERT(CurrentCaps); return CurrentCaps; }

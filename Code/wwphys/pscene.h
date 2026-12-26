@@ -1018,6 +1018,7 @@ protected:
 	*/
 	virtual void				Customized_Render(RenderInfoClass & rinfo) override;
 	void							Render_Objects(RenderInfoClass& rinfo,RefPhysListClass * static_ws_list,RefPhysListClass * static_list,RefPhysListClass * dyn_list);
+	void							Render_Hidden_Shadow_Casters(RenderInfoClass & rinfo);
 	void							Render_Object(RenderInfoClass & context,PhysClass * obj);
 	void							Render_Backface_Occluders(RenderInfoClass & context,RefPhysListClass *  static_ws_list,RefPhysListClass * static_list);
 

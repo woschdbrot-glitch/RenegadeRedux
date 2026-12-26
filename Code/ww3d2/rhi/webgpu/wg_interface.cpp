@@ -189,7 +189,8 @@ private:
 
 bool Rhi_Supports_Enhancement(RhiEnhancement which)
 {
-	return which == RhiEnhancement::ANTIALIASING || which == RhiEnhancement::HDR;
+	return which == RhiEnhancement::ANTIALIASING || which == RhiEnhancement::HDR ||
+		which == RhiEnhancement::SUN_SHADOWS || which == RhiEnhancement::AMBIENT_OCCLUSION;
 }
 
 bool Rhi_Supports_Ray_Tracing(void) { return false; }

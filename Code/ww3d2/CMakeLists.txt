@@ -261,6 +261,8 @@ if(EMSCRIPTEN)
             rhi/webgpu/wg_scene.cpp
             rhi/webgpu/wg_scene_shaders.h
             rhi/webgpu/wg_shaders.h
+            rhi/webgpu/wg_shadow_shaders.h
+            rhi/webgpu/wg_shadows.cpp
         )
         target_compile_options(ww3d2 PRIVATE --use-port=emdawnwebgpu)
         target_link_options(ww3d2 INTERFACE --use-port=emdawnwebgpu)

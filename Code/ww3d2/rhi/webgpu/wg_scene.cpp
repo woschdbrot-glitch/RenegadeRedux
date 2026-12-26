@@ -23,6 +23,7 @@
 ** needs it, everything drawn to the back buffer in between goes to SceneColor/SceneDepth instead, which can have
 ** several samples per pixel and light brighter than white (HDR). At the end the result is put into the back buffer,
 ** and the HUD follows on top.
+** Shadows and darker corners are added to that picture on the way (wg_shadows.cpp).
 ** With all effects off the world is drawn into the back buffer directly, like in the original.
 */
 
@@ -47,11 +48,12 @@ bool Device::Ensure_Scene_Targets(void)
 	const bool hdr = Rhi_Get_Enhancement(RhiEnhancement::HDR);
 	const WGPUTextureFormat format = hdr ? WGPUTextureFormat_RGBA16Float : back->Format;
 	const unsigned samples = Rhi_Get_Enhancement(RhiEnhancement::ANTIALIASING) ? ANTIALIASING_SAMPLES : 1;
-	if (samples == 1 && !hdr) {
+	const bool marks = Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION);
+	if (samples == 1 && !hdr && !marks) {
 		Destroy_Scene_Targets();
 		return false;
 	}
-	if (SceneColor.Texture != nullptr && SceneColor.Width == back->Width && SceneColor.Height == back->Height && SceneColor.Samples == samples && SceneColor.Format == format) {
+	if (SceneColor.Texture != nullptr && SceneColor.Width == back->Width && SceneColor.Height == back->Height && SceneColor.Samples == samples && SceneColor.Format == format && (SceneMarks.Texture != nullptr) == marks) {
 		return true;
 	}
 	Destroy_Scene_Targets();
@@ -59,8 +61,11 @@ bool Device::Ensure_Scene_Targets(void)
 	if (hdr && samples > 1 && !Create_Image(SceneResolved, format, back->Width, back->Height, 1, readable)) {
 		return false;
 	}
+	if (marks && !Create_Image(SceneMarks, WGPUTextureFormat_RGBA8Unorm, back->Width, back->Height, 1, readable, samples)) {
+		return false;
+	}
 	return Create_Image(SceneColor, format, back->Width, back->Height, 1, samples > 1 ? WGPUTextureUsage_RenderAttachment : readable, samples) &&
-		Create_Image(SceneDepth, WGPUTextureFormat_Depth24PlusStencil8, back->Width, back->Height, 1, WGPUTextureUsage_RenderAttachment, samples);
+		Create_Image(SceneDepth, WGPUTextureFormat_Depth24PlusStencil8, back->Width, back->Height, 1, marks ? readable : WGPUTextureUsage_RenderAttachment, samples);
 }
 
 void Device::Destroy_Scene_Targets(void)
@@ -68,6 +73,7 @@ void Device::Destroy_Scene_Targets(void)
 	Destroy_Image(SceneColor);
 	Destroy_Image(SceneDepth);
 	Destroy_Image(SceneResolved);
+	Destroy_Image(SceneMarks);
 	for (int i = 0; i < BLOOM_LEVELS; ++i) {
 		Destroy_Image(BloomDown[i]);
 		Destroy_Image(BloomUp[i]);
@@ -156,13 +162,15 @@ void Device::SetRenderPhase(RhiRenderPhase phase)
 		InScene = true;
 	} else if (InScene) {
 		End_Rendering();
-		InScene = false;
+		InScene = Marking = false;
 		GpuImage &back = *BackBuffer->Get_Gpu_Image();
 		if (SceneColor.Format != back.Format) {
 			if (SceneColor.Samples > 1) {
 				Resolve_Scene(SceneResolved);
 			}
 			Tone_Map(SceneColor.Samples > 1 ? SceneResolved : SceneColor, back);
+		} else if (SceneColor.Samples == 1) {
+			Blit(back.AttachmentView, back.Format, back.Width, back.Height, nullptr, SceneColor, nullptr, false, false);
 		} else {
 			Resolve_Scene(back);
 		}
