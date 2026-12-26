@@ -300,6 +300,8 @@ public:
 	void SetWorldCamera(const D3DMATRIX &view, const D3DMATRIX &projection) override;
 	void SetSunLight(const float *toward_sun) override;
 	void SetSunColor(const float *rgb) override { SunColor[0] = rgb[0]; SunColor[1] = rgb[1]; SunColor[2] = rgb[2]; }
+	void SetSceneLights(UINT count, const RhiLightSource *lights) override;
+	void SetDynamicLights(UINT count, const RhiLightSource *lights) override;
 	int WantsWeather(void) const override;
 	void SetWeather(const RhiWeather &weather) override;
 	float GetSunThroughClouds(const float *eye) const override;
@@ -324,6 +326,7 @@ public:
 	struct TreeVertex { float position[3]; int8_t normal[4]; float uv[2]; uint8_t shape[4]; };	// of wg_trees.cpp
 
 	static const int CASCADES = 3;		// shadow maps of growing size
+	struct SmokeLight { float Position[4], Color[4], Spot[4]; };		// wg_smoke_shader.h
 
 	// For the resources (wg_resources.cpp)
 	bool Create_Image(GpuImage &image, WGPUTextureFormat format, unsigned width, unsigned height, unsigned levels, WGPUTextureUsage usage, unsigned samples = 1);
@@ -359,7 +362,7 @@ private:
 	bool Tone_Map(GpuImage &source, GpuImage &target);
 
 	// How the fixed-function shader ends: as in D3D9, or with one of the effects that read the picture behind.
-	enum class Special { NONE, PARTICLE, WATER, CLOUDS };
+	enum class Special { NONE, PARTICLE, SMOKE, WATER, CLOUDS };
 
 	// wg_water.cpp
 	struct WaterDraw		// a water surface that waits for the rest of the opaque world
@@ -470,6 +473,9 @@ private:
 
 	// wg_particles.cpp
 	bool Create_Particle_Resources(void);
+	bool Prepare_Smoke(void);			// wg_smoke.cpp
+	void Forget_Smoke_Group(void);
+	void Destroy_Smoke_Resources(void);
 	void Destroy_Particle_Targets(void);
 	void Destroy_Particle_Resources(void);
 	int Particle_Kind(void) const;
@@ -621,6 +627,16 @@ private:
 	WGPUPipelineLayout SoftLayout = nullptr;
 	WGPURenderPipeline CopyDepthPipelines[2] = {};
 	WGPUBindGroup CopyDepthGroup = nullptr, DepthCopyGroup = nullptr;
+
+	// Lit smoke (wg_smoke.cpp)
+	std::vector<SmokeLight> SmokeLamps, SmokeFlashes;	// this frame's
+	DWORD WorldAmbient = 0xFF404040;		// the light from everywhere, as things that move were lit with
+	bool SmokeReady = false;
+	unsigned SmokeFrames = 0;
+	WGPUBuffer SmokeBuffer = nullptr;
+	WGPUBindGroupLayout SmokeGroupLayout = nullptr;
+	WGPUPipelineLayout SmokeLayout = nullptr;
+	WGPUBindGroup SmokeGroup = nullptr;
 
 	// Water (wg_water.cpp)
 	std::vector<WaterDraw> WaitingWater;

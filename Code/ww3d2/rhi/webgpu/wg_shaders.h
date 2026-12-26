@@ -149,7 +149,7 @@ fn texture_coords(stage : i32, input : array<vec4f, 4>, position : vec3f, normal
 	return coords;
 }
 
-@vertex fn vertex_main(in : VertexIn) -> VertexOut {
+fn transformed(in : VertexIn) -> VertexOut {
 	let in_diffuse = in.diffuse_bgra.bgra;
 	let in_specular = in.specular_bgra.bgra;
 	let view_position = d.world_view * vec4f(in.position, 1.0);
@@ -231,6 +231,8 @@ fn texture_coords(stage : i32, input : array<vec4f, 4>, position : vec3f, normal
 	out.position = clip;
 	return out;
 }
+
+@vertex fn vertex_main(in : VertexIn) -> VertexOut { return transformed(in); }
 
 // Pixel stage: the texture stages' colour and alpha operations, specular add, fog and alpha test.
 

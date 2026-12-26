@@ -22,7 +22,7 @@
 ** Smoke, dust and fire are flat pictures. Where one cuts into a wall or the ground a hard line shows; it goes away if
 ** the picture fades out the closer it is to what lies behind it. For that the depth of the opaque world is copied once
 ** per frame, before the first particle (DepthCopy, one value per pixel), and fragment_soft in wg_shaders.h
-** compares with it. The rules are those of the Vulkan backend (../vulkan/vk_draw.cpp), without its lit smoke.
+** compares with it. The rules are those of the Vulkan backend (../vulkan/vk_draw.cpp). Smoke is lit as well: wg_smoke.cpp.
 */
 
 #include "wg_device.h"
@@ -120,6 +120,7 @@ bool Device::Create_Particle_Resources(void)
 
 void Device::Destroy_Particle_Targets(void)
 {
+	Forget_Smoke_Group();
 	Destroy_Image(DepthCopy);
 	for (WGPUBindGroup *group : { &CopyDepthGroup, &DepthCopyGroup }) {
 		if (*group != nullptr) {

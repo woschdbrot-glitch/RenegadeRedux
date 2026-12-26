@@ -259,6 +259,7 @@ bool Device::Create_Shadow_Maps(unsigned size)
 		return true;
 	}
 	if (ShadowMaps != nullptr) {
+		Forget_Smoke_Group();
 		DeadTextures.push_back(ShadowMaps);
 		wgpuTextureViewRelease(ShadowMapsView);
 		for (WGPUTextureView &view : ShadowLayerViews) {

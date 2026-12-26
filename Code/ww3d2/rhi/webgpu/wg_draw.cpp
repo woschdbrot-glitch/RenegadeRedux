@@ -23,6 +23,7 @@
 
 #include "wg_device.h"
 #include "wg_shaders.h"
+#include "wg_smoke_shader.h"
 #include "wg_water_shader.h"
 #include "wg_weather_shader.h"
 
@@ -336,7 +337,7 @@ WGPUShaderModule Create_Module(WGPUDevice device, const char *code)
 */
 bool Device::Create_Draw_Resources(void)
 {
-	FfpModule = Create_Module(Dev, (std::string(FfpShader) + SceneBehindShader + WaterShader + SkyBindings + CloudShader + SkyShader).c_str());
+	FfpModule = Create_Module(Dev, (std::string(FfpShader) + SmokeShader + SceneBehindShader + WaterShader + SkyBindings + CloudShader + SkyShader).c_str());
 	ClearModule = Create_Module(Dev, ClearShader);
 	BlitModule = Create_Module(Dev, BlitShader);
 
@@ -406,6 +407,7 @@ void Device::Destroy_Draw_Resources(void)
 	if (Layout == nullptr) {
 		return;
 	}
+	Destroy_Smoke_Resources();
 	Destroy_Particle_Resources();
 	Destroy_Water_Resources();
 	Destroy_Weather();
@@ -612,7 +614,7 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &c
 	targets[1].format = WGPUTextureFormat_RGBA8Unorm;		// SceneMarks
 	targets[1].writeMask = write_marks ? WGPUColorWriteMask_All : WGPUColorWriteMask_None;
 	fragment.module = FfpModule;
-	fragment.entryPoint = { marks ? "fragment_marked" : special == Special::PARTICLE ? "fragment_soft" : special == Special::WATER ? "fragment_water" : special == Special::CLOUDS ? "fragment_clouds" : "fragment_main", WGPU_STRLEN };
+	fragment.entryPoint = { marks ? "fragment_marked" : special == Special::PARTICLE || special == Special::SMOKE ? "fragment_soft" : special == Special::WATER ? "fragment_water" : special == Special::CLOUDS ? "fragment_clouds" : "fragment_main", WGPU_STRLEN };
 	fragment.targetCount = marks ? 2 : 1;
 	fragment.targets = targets;
 
@@ -636,9 +638,9 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &c
 	depth.stencilBack = depth.stencilFront;
 
 	WGPURenderPipelineDescriptor desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-	desc.layout = special == Special::PARTICLE ? SoftLayout : special == Special::WATER ? WaterLayout : special == Special::CLOUDS ? CloudLayout : Layout;
+	desc.layout = special == Special::PARTICLE ? SoftLayout : special == Special::SMOKE ? SmokeLayout : special == Special::WATER ? WaterLayout : special == Special::CLOUDS ? CloudLayout : Layout;
 	desc.vertex.module = FfpModule;
-	desc.vertex.entryPoint = { "vertex_main", WGPU_STRLEN };
+	desc.vertex.entryPoint = { special == Special::SMOKE ? "vertex_smoke" : "vertex_main", WGPU_STRLEN };
 	desc.vertex.bufferCount = default_count != 0 ? 2 : 1;
 	desc.vertex.buffers = buffers;
 	desc.primitive.topology = topology;
@@ -948,7 +950,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		special = Special::WATER;
 		kind = RenderStates[D3DRS_ALPHABLENDENABLE] == 0 ? 3 : RenderStates[D3DRS_DESTBLEND] == D3DBLEND_ONE ? 4 : 5;
 	} else if (!water && Particle_Kind() != 0 && Copy_Scene_Depth()) {
-		special = Special::PARTICLE;
+		special = Prepare_Smoke() ? Special::SMOKE : Special::PARTICLE;
 		kind = Particle_Kind();
 	}
 	WGPURenderPipeline pipeline = Get_Pipeline(type, *target, special);
@@ -992,6 +994,9 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 	const DWORD fog_mode = RenderStates[D3DRS_FOGTABLEMODE] != D3DFOG_NONE ? RenderStates[D3DRS_FOGTABLEMODE] : RenderStates[D3DRS_FOGVERTEXMODE];
 	if (fog && fog_mode != D3DFOG_NONE) vs |= VS_FOG;
 
+	if ((vs & VS_LIGHTING) && DrawLighting == RhiDrawLighting::DYNAMIC) {
+		WorldAmbient = RenderStates[D3DRS_AMBIENT];		// for smoke, which isn't lit by the engine
+	}
 	int light_count = 0;		// in camera space
 	int sun = -1;
 	if (vs & VS_LIGHTING) {
@@ -1073,7 +1078,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		BoundTextures = textures;
 	}
 	if (special != Special::NONE) {
-		WGPUBindGroup copies = special == Special::WATER ? WaterGroup : special == Special::CLOUDS ? CloudGroup : DepthCopyGroup;
+		WGPUBindGroup copies = special == Special::WATER ? WaterGroup : special == Special::CLOUDS ? CloudGroup : special == Special::SMOKE ? SmokeGroup : DepthCopyGroup;
 		if (copies != BoundSceneCopies) {
 			wgpuRenderPassEncoderSetBindGroup(Pass, 2, copies, 0, nullptr);
 			BoundSceneCopies = copies;

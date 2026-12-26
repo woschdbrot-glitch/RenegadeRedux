@@ -266,6 +266,8 @@ if(EMSCRIPTEN)
             rhi/webgpu/wg_shaders.h
             rhi/webgpu/wg_shadow_shaders.h
             rhi/webgpu/wg_shadows.cpp
+            rhi/webgpu/wg_smoke.cpp
+            rhi/webgpu/wg_smoke_shader.h
             rhi/webgpu/wg_trees.cpp
             rhi/webgpu/wg_water.cpp
             rhi/webgpu/wg_water_shader.h

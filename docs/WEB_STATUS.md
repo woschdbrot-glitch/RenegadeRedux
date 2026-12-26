@@ -52,7 +52,7 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   - Nicht geprüft: Flimmern der Schattenkanten in Bewegung (nur Standbilder), schwächere Grafikkarten.
 - **In Arbeit, Punkt 5** (seit 2026-12-26). Gebaut und geprüft: **weiche Partikel** (Bestätigung des Inhabers steht aus). Schalter
   "Soft, lit particles" (Vorgabe aus, wirkt nach Neuladen), Aufbau siehe Kopf von `rhi/webgpu/wg_particles.cpp`: Rauch, Staub und
-  Feuer laufen auf den letzten 0,75 m vor Wand und Boden aus, statt hart abzuschneiden. Es fehlt die Beleuchtung des Rauchs.
+  Feuer laufen auf den letzten 0,75 m vor Wand und Boden aus, statt hart abzuschneiden.
   - Geprüft mit Dauerrauch (`OPENW3D_CAPTURE_EMITTER=e_dsp_smokebig`) im Tutorial, 3 Blicke: Chromium mit und ohne
     Kantenglättung sowie mit HDR und Schatten zusammen, Firefox mit Kantenglättung; keine WebGPU-Fehler. M01 gegen Windows
     mit Schalter aus wie an 0,3 % der Pixel über 8/255. Einschalten über das Menü geprüft (Chromium, bleibt nach Neuladen an).
@@ -102,9 +102,21 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
     bis nach Mission 11 mit künstlich ausgelöstem Missionserfolg, ohne Fehler, Speicher der Engine bleibt bei 155 MB. In Firefox:
     Auswahl, Speichern in M02, Seite neu laden, Spielstand laden. Nicht geprüft: Missionen wirklich durchspielen, Ruckler beim
     Nachladen während des Spiels. Zwischenfilme fehlen (Bink), sie werden übersprungen.
-  - Noch offen in Punkt 5: beleuchteter Rauch.
+  - **Beleuchteter Rauch** gebaut und geprüft (Bestätigung des Inhabers steht aus). Gleicher Schalter "Soft, lit particles", Aufbau
+    siehe Kopf von `rhi/webgpu/wg_smoke.cpp`: Rauch, Staub und Trümmer werden im Schatten dunkler und von Lampen, Mündungsfeuer und
+    Explosionen aufgehellt. Regeln der Windows-Version, statt eines Strahls zur Sonne die Schattenkarten. Ist "Sun shadows" aus, fehlt
+    nur das Dunkelwerden im Schatten. Heller Dampf und Feuer (aufhellend gemischt) bleiben wie unter Windows unbeleuchtet.
+    Für Tests einzeln aus: `OPENW3D_PARTICLE_LIGHT=0`; `OPENW3D_PARTICLE_LOG=1` schreibt die Lichter ins Log.
+    - Geprüft im Tutorial mit `e_dsp_smokebig` und `E_DSP_TibGas` in Sonne und Schatten: Chromium wie Windows (siehe nächster Punkt),
+      Firefox auch mit allen Effekten zusammen, M01 und M02 mit allen Effekten (Chromium); keine WebGPU-Fehler. M01 mit allem aus
+      gegen Windows weiter 0,3 bis 0,4 % der Pixel über 8/255. Bildrate Firefox, Kamera vor Rauch, ein Lauf: Schalter aus 566, an 541.
+    - **Zwei Fehler in der Windows-Version, nicht behoben** (`vk_draw.cpp`): Die Rauchbeleuchtung greift nie, weil sie Punkte ohne
+      Normalen verlangt, Partikel aber immer das Feld haben; und sie nähme die falsche Kamera (`Rigid_Inverse(view)`, Partikel kommen
+      mit Einheitsmatrix; richtig: `WorldView`). Verglichen wurde mit einem Testbau, der beides berichtigt.
+    - Nicht geprüft: die Färbung durch Explosionsblitze (sie kommen laut Log an, im Standbild überdeckt sie der Feuerball), schwächere Karten.
+  - Punkt 5 ist damit gebaut.
 - Vorgemerkt auf seinen Wunsch: die Schatten in einem späteren Schritt noch einmal verschönern (was genau, dann mit ihm klären).
-- Offen: Rest von Punkt 5 sowie Punkte 6 und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
+- Offen: Punkte 6 und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
 
 **M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
 Mission 1 von Anfang bis Ende im Browser.

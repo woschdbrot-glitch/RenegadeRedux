@@ -152,7 +152,7 @@ void Device::SetRenderPhase(RhiRenderPhase phase)
 		return;
 	}
 	Phase = phase;
-	WorldCameraKnown = OpaqueDone = DepthCopyReady = WaterReady = CloudsDrawn = false;
+	WorldCameraKnown = OpaqueDone = DepthCopyReady = SmokeReady = WaterReady = CloudsDrawn = false;
 	Drop_Waiting_Water();
 	GrassDraws.clear();
 	if (phase == RhiRenderPhase::WORLD) {
