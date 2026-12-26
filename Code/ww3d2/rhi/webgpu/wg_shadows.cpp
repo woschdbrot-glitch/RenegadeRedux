@@ -118,7 +118,7 @@ void Device::SetWorldCamera(const D3DMATRIX &view, const D3DMATRIX &projection)
 	WorldProjection = projection;
 	const bool perspective = std::fabs(projection._34) == 1.0f && projection._43 != 0.0f && projection._11 != 0.0f && projection._22 != 0.0f;
 	WorldCameraKnown = InScene && perspective;
-	if (!InScene || !perspective || SceneMarks.Texture == nullptr || (!Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) && !Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) && !Rhi_Get_Enhancement(RhiEnhancement::WEATHER))) {
+	if (!InScene || !perspective || SceneMarks.Texture == nullptr || (!Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) && !Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) && !Rhi_Get_Enhancement(RhiEnhancement::WEATHER) && !Rhi_Get_Enhancement(RhiEnhancement::VOLUMETRIC_FOG))) {
 		return;
 	}
 	if (Pass != nullptr) {
@@ -138,7 +138,7 @@ void Device::SetSunLight(const float *toward_sun)
 	}
 	WaterSun[3] = sun ? 1.0f : 0.0f;
 	SunValid = Marking && toward_sun != nullptr && std::isfinite(toward_sun[0]) && std::isfinite(toward_sun[1]) && std::isfinite(toward_sun[2]) &&
-		Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) && Create_Shadow_Resources();
+		(Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::VOLUMETRIC_FOG)) && Create_Shadow_Resources();
 	if (!SunValid) {
 		return;
 	}
@@ -260,6 +260,7 @@ bool Device::Create_Shadow_Maps(unsigned size)
 	}
 	if (ShadowMaps != nullptr) {
 		Forget_Smoke_Group();
+		Forget_Fog_Groups();
 		DeadTextures.push_back(ShadowMaps);
 		wgpuTextureViewRelease(ShadowMapsView);
 		for (WGPUTextureView &view : ShadowLayerViews) {
@@ -802,7 +803,8 @@ void Device::Shade_World(void)
 	}
 	const bool occlusion = Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION);
 	const bool weather = Weather_On_Ground();
-	if ((!SunValid && !occlusion && !weather) || !Create_Shading_Layouts() || !Create_Shadow_Maps(1) || !Prepare_Shading_Groups(occlusion)) {
+	const bool shadows = SunValid && Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS);		// or the maps are only for the fog
+	if ((!shadows && !occlusion && !weather) || !Create_Shading_Layouts() || !Create_Shadow_Maps(1) || !Prepare_Shading_Groups(occlusion)) {
 		return;
 	}
 	if (Encoder == nullptr) {
@@ -823,7 +825,7 @@ void Device::Shade_World(void)
 		c.Texels[i] = 2.0f * CascadeRadius[i] / float(MAP_SIZE);
 		c.Sun[i] = SunDirection[i];
 	}
-	c.Sun[3] = SunValid ? 1.0f : 0.0f;
+	c.Sun[3] = shadows ? 1.0f : 0.0f;
 	c.Texels[3] = std::max(ShadowDepth, 1.0f);
 	const D3DMATRIX &p = WorldProjection;
 	const float projection[4] = { p._11, p._22, p._34, p._43 };
@@ -840,7 +842,7 @@ void Device::Shade_World(void)
 		Shade(Occlusion[1], ShadingGroups[0], Get_Shading_Pipeline(OcclusionBlurXShader, "fragment_main", format, 1, false), nullptr);
 		Shade(Occlusion[0], ShadingGroups[1], Get_Shading_Pipeline(OcclusionBlurYShader, "fragment_main", format, 1, false), nullptr);
 	}
-	if (SunValid || occlusion) {
+	if (shadows || occlusion) {
 		Shade(SceneColor, ShadingGroups[0], Get_Shading_Pipeline(ApplyShader, "fragment_pixels", SceneColor.Format, SceneColor.Samples, true),
 			SceneColor.Samples > 1 ? Get_Shading_Pipeline(ApplyShader, "fragment_samples", SceneColor.Format, SceneColor.Samples, true) : nullptr);
 	}

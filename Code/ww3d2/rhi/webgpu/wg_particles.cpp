@@ -124,6 +124,7 @@ bool Device::Create_Particle_Resources(void)
 void Device::Destroy_Particle_Targets(void)
 {
 	Forget_Smoke_Group();
+	Forget_Fog_Groups();
 	Destroy_Image(DepthCopy);
 	for (WGPUBindGroup *group : { &CopyDepthGroup, &DepthCopyGroup }) {
 		if (*group != nullptr) {

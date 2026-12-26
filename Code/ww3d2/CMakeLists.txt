@@ -256,6 +256,8 @@ if(EMSCRIPTEN)
             rhi/webgpu/wg_device.cpp
             rhi/webgpu/wg_device.h
             rhi/webgpu/wg_draw.cpp
+            rhi/webgpu/wg_fog.cpp
+            rhi/webgpu/wg_fog_shader.h
             rhi/webgpu/wg_grass.cpp
             rhi/webgpu/wg_interface.cpp
             rhi/webgpu/wg_particles.cpp

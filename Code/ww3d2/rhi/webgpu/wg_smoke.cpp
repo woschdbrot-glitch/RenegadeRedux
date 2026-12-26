@@ -69,7 +69,7 @@ bool To_Smoke_Light(const RhiLightSource &source, Device::SmokeLight &light)
 void Device::SetSceneLights(UINT count, const RhiLightSource *lights)
 {
 	SmokeLamps.clear();
-	if (!Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES)) {
+	if (!Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES) && !Rhi_Get_Enhancement(RhiEnhancement::VOLUMETRIC_FOG)) {
 		return;
 	}
 	SmokeLight light;

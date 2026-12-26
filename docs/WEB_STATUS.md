@@ -130,7 +130,20 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   - Nicht geprüft: Ruckler beim Nachladen im Spiel, Karten mit wenig Speicher oder ohne BC-Kompression, der Ordnerdialog von Chrome und
     Edge (`showDirectoryPicker`, lässt sich nicht automatisch bedienen).
   - Materialkarten (`HD/materials`) nutzt nur das Raytracing der Windows-Version; sie kommen erst mit den Reflexionen (Punkt 7).
-- Offen: Punkte 6 (nur noch Materialkarten) und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
+- **Punkt 7, volumetrischer Nebel** (2026-12-26) gebaut und geprüft (Bestätigung des Inhabers steht aus). `wg_fog.cpp`,
+  `wg_fog_shader.h`; Schalter "Volumetric fog" (Off, Low, Medium, High; Vorgabe aus, wirkt nach Neuladen), Prüfausgabe `OPENW3D_FOG_LOG=1`.
+  Dichte, Farbe und Streuung wie in der Windows-Version (`rt_volumetric.comp`).
+  - Sonne: aus den Schattenkarten statt mit Strahlen; sie entstehen dafür auch bei ausgeschalteten Schatten.
+  - Lampen: alle (bis 1024), ohne Schatten, ihr Schein geht also durch Wände. Das Bild ist in 16 x 9 Felder geteilt, jedes mit eigener
+    Lampenliste.
+  - Unter Windows schaltet der Nebelschalter auch gezeichnete Wolken und deren Schatten ein; im Browser gehören die zu "Weather".
+  - Geprüft gegen Windows (`--volumetric-fog on`, `OPENW3D_CLOUDS=0`), Pixel über 8/255: M01 0,3 %, Tutorial 0,3 bis 1,5 %, M08 0,6 bis
+    0,8 %, M11 0,5 bis 5,4 % (bewegte Figuren; Lampenschein im Überblick ist unter Windows fleckiger). Aus: M01 0,3 bis 0,4 % wie zuvor.
+    Alle 13 Missionen mit allen Effekten (Chromium) und M02, M11 in Firefox ohne Fehler; Umschalten im Menü (Firefox); Windows-Bau, 7 Tests.
+  - Bildrate Firefox 2560x1348, Tutorial, RTX 5080, ein Lauf: aus 1154, Low 814, Medium 730, High 725 (rund 0,5 ms je Bild, mit den Schattenkarten).
+  - Nicht geprüft: schwächere Karten, Explosionsblitze im Nebel, Flimmern in Bewegung. Deutlich abgegrenzte Lichtbahnen waren in den
+    geprüften Ansichten nicht zu sehen, auch unter Windows nicht; der Nebel wirkt vor allem als Dunst, heller zur Sonne hin.
+- Offen: Punkte 6 (nur noch Materialkarten) und 7 (Reflexionen, Upscaling).
 
 **M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
 Mission 1 von Anfang bis Ende im Browser.

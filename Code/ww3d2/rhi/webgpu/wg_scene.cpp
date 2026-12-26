@@ -48,8 +48,9 @@ bool Device::Ensure_Scene_Targets(void)
 	const bool hdr = Rhi_Get_Enhancement(RhiEnhancement::HDR);
 	const WGPUTextureFormat format = hdr ? WGPUTextureFormat_RGBA16Float : back->Format;
 	const unsigned samples = Rhi_Get_Enhancement(RhiEnhancement::ANTIALIASING) ? ANTIALIASING_SAMPLES : 1;
-	const bool marks = Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) || Rhi_Get_Enhancement(RhiEnhancement::WEATHER);
-	const bool soft = Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES);
+	const bool fog = Rhi_Get_Enhancement(RhiEnhancement::VOLUMETRIC_FOG);
+	const bool marks = Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) || Rhi_Get_Enhancement(RhiEnhancement::WEATHER) || fog;
+	const bool soft = Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES) || fog;		// these read the depth
 	const bool water = Rhi_Get_Enhancement(RhiEnhancement::WATER);
 	const bool weather = Rhi_Get_Enhancement(RhiEnhancement::WEATHER);
 	const bool plants = Rhi_Get_Enhancement(RhiEnhancement::GRASS);
@@ -151,11 +152,13 @@ void Device::SetRenderPhase(RhiRenderPhase phase)
 	if (phase == Phase) {
 		return;
 	}
+	Draw_Fog();			// over the world, if that is what ends here
 	Phase = phase;
 	WorldCameraKnown = OpaqueDone = DepthCopyReady = SmokeReady = WaterReady = CloudsDrawn = false;
 	Drop_Waiting_Water();
 	GrassDraws.clear();
 	if (phase == RhiRenderPhase::WORLD) {
+		LevelFogValid = false;
 		if (RenderTarget != BackBuffer || !Ensure_Scene_Targets()) {
 			return;
 		}

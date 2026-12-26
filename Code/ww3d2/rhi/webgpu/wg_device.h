@@ -36,6 +36,7 @@
 
 #include <webgpu/webgpu.h>
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <string>
@@ -482,6 +483,11 @@ private:
 	bool Prepare_Smoke(void);			// wg_smoke.cpp
 	void Forget_Smoke_Group(void);
 	void Destroy_Smoke_Resources(void);
+	bool Create_Fog(void);			// wg_fog.cpp
+	WGPURenderPipeline Get_Fog_Pipeline(bool apply);
+	void Draw_Fog(void);
+	void Forget_Fog_Groups(void);
+	void Destroy_Fog(void);
 	void Destroy_Particle_Targets(void);
 	void Destroy_Particle_Resources(void);
 	int Particle_Kind(void) const;
@@ -644,6 +650,23 @@ private:
 	WGPUPipelineLayout SmokeLayout = nullptr;
 	WGPUBindGroup SmokeGroup = nullptr;
 
+	// Fog (wg_fog.cpp)
+	bool LevelFogValid = false;		// the level's own, as its draws had it in this frame
+	D3DCOLOR LevelFogColor = 0;
+	float LevelFogStart = 0.0f, LevelFogEnd = 0.0f;
+	GpuImage FogHalf;
+	std::vector<std::pair<float, const SmokeLight *>> FogLamps;
+	unsigned FogFrames = 0;
+	std::vector<SmokeLight> FogVisible;
+	std::vector<std::array<int, 4>> FogAreas;		// fields of the picture: first and last column, row
+	std::vector<uint32_t> FogLists;
+	WGPUBuffer FogBuffer = nullptr, FogLampBuffer = nullptr, FogListBuffer = nullptr;
+	WGPUShaderModule FogModule = nullptr;
+	WGPUBindGroupLayout FogGroupLayout = nullptr;
+	WGPUPipelineLayout FogLayout = nullptr;
+	WGPUBindGroup FogGroups[2] = {};
+	std::unordered_map<uint64_t, WGPURenderPipeline> FogPipelines;
+
 	// Water (wg_water.cpp)
 	std::vector<WaterDraw> WaitingWater;
 	bool WaterReady = false;
@@ -705,7 +728,7 @@ private:
 	bool ClearMarks = false;
 	GpuImage SceneMarks;
 	GpuImage Occlusion[2];		// half size
-	bool SunValid = false;		// shadows are on in this frame
+	bool SunValid = false;		// there are shadow maps in this frame
 	float SunDirection[3] = {};
 	D3DMATRIX CascadeFromWorld[CASCADES] = {};
 	float CascadeRadius[CASCADES] = {};

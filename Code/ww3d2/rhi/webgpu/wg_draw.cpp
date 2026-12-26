@@ -407,6 +407,7 @@ void Device::Destroy_Draw_Resources(void)
 	if (Layout == nullptr) {
 		return;
 	}
+	Destroy_Fog();
 	Destroy_Smoke_Resources();
 	Destroy_Particle_Resources();
 	Destroy_Water_Resources();
@@ -926,6 +927,12 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 	}
 	const bool marks = Marks(*target);
 	if (marks) {
+		if (RenderStates[D3DRS_FOGENABLE] != 0 && RenderStates[D3DRS_ALPHABLENDENABLE] == 0 && RenderStates[D3DRS_ZWRITEENABLE] != 0) {	// for wg_fog.cpp (blended layers have a fog colour of their own)
+			LevelFogColor = RenderStates[D3DRS_FOGCOLOR];
+			LevelFogStart = As_Float(RenderStates[D3DRS_FOGSTART]);
+			LevelFogEnd = As_Float(RenderStates[D3DRS_FOGEND]);
+			LevelFogValid = true;
+		}
 		ShadowCaster caster;
 		caster.Vertices = vertices;
 		caster.Indices = indices;
