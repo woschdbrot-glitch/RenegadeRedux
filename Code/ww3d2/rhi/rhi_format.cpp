@@ -18,15 +18,16 @@
 
 /*
 ** D3D9 pixel formats on the CPU: sizes, conversion to/from 0xAARRGGBB, DXT decoding and the
-** D3DXLoadSurfaceFromSurface equivalent used by the Vulkan backend.
+** D3DXLoadSurfaceFromSurface equivalent shared by the backends.
 */
 
-#include "vk_common.h"
+#include "rhi_format.h"
 
 #include <algorithm>
 #include <cstring>
+#include <vector>
 
-namespace vkrhi {
+namespace rhishared {
 
 namespace {
 
@@ -128,23 +129,6 @@ unsigned Get_Rows(D3DFORMAT format, unsigned height)
 unsigned Get_Level_Size(D3DFORMAT format, unsigned width, unsigned height)
 {
 	return Get_Pitch(format, width) * Get_Rows(format, height);
-}
-
-VkFormat Get_Upload_Format(D3DFORMAT format)
-{
-	switch (format) {
-		case D3DFMT_DXT1: return VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
-		case D3DFMT_DXT2:
-		case D3DFMT_DXT3: return VK_FORMAT_BC2_UNORM_BLOCK;
-		case D3DFMT_DXT4:
-		case D3DFMT_DXT5: return VK_FORMAT_BC3_UNORM_BLOCK;
-		// Bump (du/dv) maps keep their signed values: sampled as (U, V, L or W, Q) in -1..1 (L in 0..1).
-		case D3DFMT_V8U8: return VK_FORMAT_R8G8_SNORM;
-		case D3DFMT_L6V5U5:
-		case D3DFMT_X8L8V8U8:
-		case D3DFMT_Q8W8V8U8: return VK_FORMAT_R8G8B8A8_SNORM;
-		default: return VK_FORMAT_B8G8R8A8_UNORM;
-	}
 }
 
 unsigned Get_Upload_Bytes(D3DFORMAT format)
@@ -544,4 +528,4 @@ HRESULT Load_Image_From_Image(const CpuImage &dst, const RECT *dst_rect_in, cons
 	return D3D_OK;
 }
 
-} // namespace vkrhi
+} // namespace rhishared

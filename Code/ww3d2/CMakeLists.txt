@@ -31,6 +31,8 @@ set(WW3D2_SRC
     dx8vertexbuffer.cpp
     dx8wrapper.cpp
     rhi/rhi.cpp
+    rhi/rhi_format.cpp
+    rhi/rhi_reference.cpp
     dynamesh.cpp
     font3d.cpp
     formconv.cpp
@@ -140,6 +142,8 @@ set(WW3D2_SRC
     dx8vertexbuffer.h
     dx8wrapper.h
     rhi/rhi.h
+    rhi/rhi_format.h
+    rhi/rhi_reference_caps.inl
     dynamesh.h
     font3d.h
     formconv.h
@@ -243,10 +247,23 @@ endif()
 target_sources(ww3d2 PRIVATE ${WW3D2_SRC})
 
 if(EMSCRIPTEN)
-    # No GPU backend yet for the web port (M3 adds WebGPU): a null RHI lets the engine start and
-    # reach its first file access (M1). See docs/RHI_DESIGN.md and docs/WEB_STATUS.md.
-    target_sources(ww3d2 PRIVATE rhi/null/rhi_null.cpp)
-    target_compile_definitions(ww3d2 PRIVATE OPENW3D_RHI_NULL)
+    # The browser's graphics API. rhi/null draws nothing; it is for runs without a graphics card.
+    option(W3D_WEB_NULL_RHI "Web build without graphics" OFF)
+    if(W3D_WEB_NULL_RHI)
+        target_sources(ww3d2 PRIVATE rhi/null/rhi_null.cpp)
+    else()
+        target_sources(ww3d2 PRIVATE
+            rhi/webgpu/wg_device.cpp
+            rhi/webgpu/wg_device.h
+            rhi/webgpu/wg_draw.cpp
+            rhi/webgpu/wg_interface.cpp
+            rhi/webgpu/wg_resources.cpp
+            rhi/webgpu/wg_shaders.h
+        )
+        target_compile_options(ww3d2 PRIVATE --use-port=emdawnwebgpu)
+        target_link_options(ww3d2 INTERFACE --use-port=emdawnwebgpu)
+    endif()
+    target_compile_definitions(ww3d2 PRIVATE OPENW3D_RHI_NULL)	# none of the Vulkan backend's extras
 else()
 # Vulkan renderer (needs volk, vulkan-headers, VulkanMemoryAllocator and glslangValidator).
 find_package(volk CONFIG REQUIRED)
@@ -262,9 +279,7 @@ set(WW3D2_VULKAN_SRC
     rhi/vulkan/vk_draw.cpp
     rhi/vulkan/vk_fsr.cpp
     rhi/vulkan/vk_fsr.h
-    rhi/vulkan/vk_format.cpp
     rhi/vulkan/vk_interface.cpp
-    rhi/vulkan/vk_reference_caps.inl
     rhi/vulkan/vk_resources.cpp
     rhi/vulkan/vk_raytrace.cpp
     rhi/vulkan/vk_volumetric.cpp

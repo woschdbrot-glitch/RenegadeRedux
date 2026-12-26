@@ -41,6 +41,23 @@ namespace vkrhi {
 
 VkFormat Get_Depth_Format(D3DFORMAT format);	// vk_device.cpp
 
+VkFormat Get_Upload_Format(D3DFORMAT format)
+{
+	switch (format) {
+		case D3DFMT_DXT1: return VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
+		case D3DFMT_DXT2:
+		case D3DFMT_DXT3: return VK_FORMAT_BC2_UNORM_BLOCK;
+		case D3DFMT_DXT4:
+		case D3DFMT_DXT5: return VK_FORMAT_BC3_UNORM_BLOCK;
+		// Bump (du/dv) maps keep their signed values: sampled as (U, V, L or W, Q) in -1..1 (L in 0..1).
+		case D3DFMT_V8U8: return VK_FORMAT_R8G8_SNORM;
+		case D3DFMT_L6V5U5:
+		case D3DFMT_X8L8V8U8:
+		case D3DFMT_Q8W8V8U8: return VK_FORMAT_R8G8B8A8_SNORM;
+		default: return VK_FORMAT_B8G8R8A8_UNORM;
+	}
+}
+
 namespace {
 
 D3DSURFACE_DESC Make_Desc(D3DFORMAT format, DWORD usage, D3DPOOL pool, UINT width, UINT height)

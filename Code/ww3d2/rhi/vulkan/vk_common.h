@@ -36,6 +36,7 @@
 #endif
 
 #include "../rhi.h"
+#include "../rhi_format.h"
 
 #include <volk.h>
 
@@ -54,52 +55,10 @@ namespace vkrhi {
 
 class Device;
 
-/*
-** Formats (vk_format.cpp)
-*/
-struct FormatInfo
-{
-	unsigned BytesPerBlock;	// bytes per pixel, or per 4x4 block when Compressed
-	bool Compressed;		// DXT1-5
-	bool Depth;
-	bool Known;
-};
-
-FormatInfo Get_Format_Info(D3DFORMAT format);
-unsigned Get_Pitch(D3DFORMAT format, unsigned width);		// bytes per row (per block row when compressed)
-unsigned Get_Rows(D3DFORMAT format, unsigned height);		// rows (block rows when compressed)
-unsigned Get_Level_Size(D3DFORMAT format, unsigned width, unsigned height);
+using namespace rhishared;	// formats and reference profile (../rhi_format.h)
 
 // The GPU format a D3D9 format is uploaded as. Uncompressed formats are converted to B8G8R8A8.
 VkFormat Get_Upload_Format(D3DFORMAT format);
-unsigned Get_Upload_Bytes(D3DFORMAT format);	// bytes per texel of Get_Upload_Format (uncompressed)
-bool Convert_Bump_Row(D3DFORMAT format, const uint8_t *src, uint8_t *dst, unsigned width);	// bump formats -> SNORM upload
-
-// Converts one row of 'width' pixels to/from 0xAARRGGBB (D3DCOLOR). False if unsupported.
-bool Decode_Row(D3DFORMAT format, const uint8_t *src, uint32_t *dst, unsigned width);
-bool Encode_Row(D3DFORMAT format, const uint32_t *src, uint8_t *dst, unsigned width);
-
-// Decodes a full level (handles DXT) into 0xAARRGGBB. False if unsupported.
-bool Decode_Image(D3DFORMAT format, const uint8_t *src, unsigned pitch, unsigned width, unsigned height, uint32_t *dst);
-bool Encode_Image(D3DFORMAT format, const uint32_t *src, unsigned width, unsigned height, uint8_t *dst, unsigned pitch);
-
-// D3DXLoadSurfaceFromSurface semantics on CPU memory.
-struct CpuImage
-{
-	D3DFORMAT Format;
-	unsigned Width;
-	unsigned Height;
-	unsigned Pitch;
-	uint8_t *Bits;
-};
-HRESULT Load_Image_From_Image(const CpuImage &dst, const RECT *dst_rect, const CpuImage &src, const RECT *src_rect, DWORD filter, D3DCOLOR color_key);
-
-/*
-** Reference D3D9 profile (vk_interface.cpp)
-*/
-const D3DCAPS9 &Reference_Caps(void);
-bool Reference_Supports_Format(D3DFORMAT display, DWORD usage, D3DRESOURCETYPE type, D3DFORMAT format);
-bool Reference_Supports_Depth_Match(D3DFORMAT display, D3DFORMAT render_target, D3DFORMAT depth);
 
 /*
 ** GPU image owned by a resource.

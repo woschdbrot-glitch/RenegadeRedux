@@ -1,0 +1,405 @@
+/*
+** Command & Conquer Renegade(tm)
+** Copyright 2026 OpenW3D Contributors.
+**
+** This program is free software: you can redistribute it and/or modify
+** it under the terms of the GNU General Public License as published by
+** the Free Software Foundation, either version 3 of the License, or
+** (at your option) any later version.
+**
+** This program is distributed in the hope that it will be useful,
+** but WITHOUT ANY WARRANTY; without even the implied warranty of
+** MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+** GNU General Public License for more details.
+**
+** You should have received a copy of the GNU General Public License
+** along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+/*
+** WebGPU RHI backend (web port): the D3D9-style device of rhi.h on top of the browser's WebGPU.
+**
+** Model (same as the Vulkan backend where possible):
+**  - Every resource keeps its contents in CPU memory in its D3D9 format, so Lock/Unlock and the D3DX-style
+**    helpers behave exactly like D3D9. GPU copies are made when a resource is used for drawing.
+**  - Render targets and depth buffers exist on the GPU only. WebGPU can't be waited for, so they can't be read back.
+**  - Commands are recorded into one encoder. Queue writes happen before everything recorded, so a resource that
+**    changes after a recorded draw used it forces a Flush first (Mark_Used / Before_Change).
+**  - Per-draw data (constants, dynamic vertices and indices) is collected in CPU memory (Ring) and written to the
+**    GPU just before submitting.
+*/
+
+#include "../rhi.h"
+#include "../rhi_format.h"
+
+#include <webgpu/webgpu.h>
+
+#include <atomic>
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
+
+namespace wgrhi {
+
+using namespace rhishared;
+
+class Device;
+class Texture;
+
+void Log(const char *format, ...);
+
+// The browser's device, asked for by the page before the game starts (Commando/web/shell.html); null without WebGPU.
+WGPUDevice Get_Browser_Device(void);
+// Size of the page's canvas in screen pixels: the "monitor" of this backend.
+void Get_Canvas_Size(unsigned &width, unsigned &height);
+
+struct GpuImage
+{
+	WGPUTexture Texture = nullptr;
+	WGPUTextureView View = nullptr;				// all levels
+	WGPUTextureView AttachmentView = nullptr;	// level 0
+	WGPUTextureFormat Format = WGPUTextureFormat_Undefined;
+	unsigned Width = 0;
+	unsigned Height = 0;
+	unsigned Levels = 0;
+	uint32_t Id = 0;		// never reused (key of cached bind groups)
+	uint64_t UsedIn = 0;	// submission whose recorded commands use it
+};
+
+/*
+** Surface: a standalone surface or one mip level of a Texture. Level surfaces share the texture's reference
+** count, like in D3D9.
+*/
+class Surface final : public RhiSurface
+{
+public:
+	Surface(Device *device, const D3DSURFACE_DESC &desc, bool gpu_only, bool owned_by_device = false);
+	Surface(Texture *parent, UINT level, const D3DSURFACE_DESC &desc);
+
+	ULONG AddRef(void) override;
+	ULONG Release(void) override;
+
+	HRESULT GetDesc(D3DSURFACE_DESC *desc) override { *desc = Desc; return D3D_OK; }
+	HRESULT LockRect(D3DLOCKED_RECT *locked, const RECT *rect, DWORD flags) override;
+	HRESULT UnlockRect(void) override;
+
+	bool Get_Cpu_Image(CpuImage &out);		// false for GPU-only surfaces
+	GpuImage *Get_Gpu_Image(void);			// null for surfaces in CPU memory
+	void Mark_Cpu_Dirty(void);
+	void Resize_Gpu(const D3DSURFACE_DESC &desc);
+
+	D3DSURFACE_DESC Desc;
+
+private:
+	friend class Texture;
+	~Surface();
+
+	Device *Dev;
+	Texture *Parent = nullptr;
+	UINT Level = 0;
+	std::atomic<ULONG> Refs{1};
+	std::vector<uint8_t> Cpu;
+	unsigned Pitch = 0;
+	GpuImage Gpu;
+	bool GpuOnly = false;
+	bool OwnedByDevice = false;		// back buffer, depth: no device reference (avoids a cycle)
+};
+
+class Texture final : public RhiTexture
+{
+public:
+	Texture(Device *device, UINT width, UINT height, UINT levels, DWORD usage, D3DFORMAT format, D3DPOOL pool);
+
+	ULONG AddRef(void) override { return ++Refs; }
+	ULONG Release(void) override;
+
+	D3DRESOURCETYPE GetType(void) override { return D3DRTYPE_TEXTURE; }
+	DWORD GetLevelCount(void) override { return Levels; }
+	DWORD SetLOD(DWORD lod) override { DWORD old = LOD; LOD = lod; return old; }
+	DWORD GetLOD(void) override { return LOD; }
+	DWORD SetPriority(DWORD priority) override { DWORD old = Priority; Priority = priority; return old; }
+	DWORD GetPriority(void) override { return Priority; }
+
+	HRESULT GetLevelDesc(UINT level, D3DSURFACE_DESC *desc) override;
+	HRESULT GetSurfaceLevel(UINT level, RhiSurface **surface) override;
+	HRESULT LockRect(UINT level, D3DLOCKED_RECT *locked, const RECT *rect, DWORD flags) override;
+	HRESULT UnlockRect(UINT level) override;
+
+	bool Is_Render_Target(void) const { return (Usage & D3DUSAGE_RENDERTARGET) != 0; }
+	bool Get_Level_Image(UINT level, CpuImage &out);
+	void Mark_Dirty(void) { Dirty = true; }
+	// Brings the GPU copy up to date and returns it; null if there is none.
+	GpuImage *Prepare_For_Sampling(void);
+
+	D3DFORMAT Format;
+	UINT Width;
+	UINT Height;
+	UINT Levels;
+	DWORD Usage;
+	D3DPOOL Pool;
+	GpuImage Gpu;
+
+private:
+	~Texture();
+
+	Device *Dev;
+	std::atomic<ULONG> Refs{1};
+	std::vector<std::vector<uint8_t>> CpuLevels;
+	std::vector<Surface *> LevelSurfaces;
+	bool Dirty = true;
+	DWORD LOD = 0;
+	DWORD Priority = 0;
+};
+
+/*
+** Contents of a vertex or index buffer. Buffers that rarely change get a GPU buffer of their own; from the others
+** each draw copies the part it needs.
+*/
+class Buffer
+{
+public:
+	Buffer(Device *device, UINT length, DWORD usage);
+	~Buffer();
+	HRESULT Lock(UINT offset, UINT size, void **data);
+	WGPUBuffer Get_Static(WGPUBufferUsage usage);	// null: copy the part
+
+	std::vector<uint8_t> Data;
+
+private:
+	Device *Dev;
+	bool Streamed;
+	unsigned Changes = 0;
+	uint64_t Version = 0;
+	uint64_t GpuVersion = 0;
+	uint64_t UsedIn = 0;
+	WGPUBuffer Gpu = nullptr;
+};
+
+class VertexBuffer final : public RhiVertexBuffer
+{
+public:
+	VertexBuffer(Device *device, UINT length, DWORD usage, DWORD fvf, D3DPOOL pool) : Storage(device, length, usage) { Desc = { D3DFMT_VERTEXDATA, D3DRTYPE_VERTEXBUFFER, usage, pool, length, fvf }; }
+	ULONG AddRef(void) override { return ++Refs; }
+	ULONG Release(void) override { const ULONG r = --Refs; if (r == 0) delete this; return r; }
+	HRESULT Lock(UINT offset, UINT size, void **data, DWORD) override { return Storage.Lock(offset, size, data); }
+	HRESULT Unlock(void) override { return D3D_OK; }
+	HRESULT GetDesc(D3DVERTEXBUFFER_DESC *desc) override { *desc = Desc; return D3D_OK; }
+	Buffer Storage;
+	D3DVERTEXBUFFER_DESC Desc;
+private:
+	~VertexBuffer() override = default;
+	std::atomic<ULONG> Refs{1};
+};
+
+class IndexBuffer final : public RhiIndexBuffer
+{
+public:
+	IndexBuffer(Device *device, UINT length, DWORD usage, D3DFORMAT format, D3DPOOL pool) : Storage(device, length, usage) { Desc = { format, D3DRTYPE_INDEXBUFFER, usage, pool, length }; }
+	ULONG AddRef(void) override { return ++Refs; }
+	ULONG Release(void) override { const ULONG r = --Refs; if (r == 0) delete this; return r; }
+	HRESULT Lock(UINT offset, UINT size, void **data, DWORD) override { return Storage.Lock(offset, size, data); }
+	HRESULT Unlock(void) override { return D3D_OK; }
+	HRESULT GetDesc(D3DINDEXBUFFER_DESC *desc) override { *desc = Desc; return D3D_OK; }
+	Buffer Storage;
+	D3DINDEXBUFFER_DESC Desc;
+private:
+	~IndexBuffer() override = default;
+	std::atomic<ULONG> Refs{1};
+};
+
+// Data of the draws recorded since the last submission.
+struct Ring
+{
+	WGPUBuffer Gpu = nullptr;
+	std::vector<uint8_t> Cpu;
+	size_t Used = 0;
+};
+
+class Device final : public RhiDevice
+{
+public:
+	Device(WGPUDevice device, D3DPRESENT_PARAMETERS *params, HRESULT *result);
+
+	ULONG AddRef(void) override { return ++Refs; }
+	ULONG Release(void) override;
+
+	HRESULT TestCooperativeLevel(void) override { return D3D_OK; }
+	HRESULT Reset(D3DPRESENT_PARAMETERS *params) override;
+	HRESULT Present(const RECT *src, const RECT *dst, HWND dest_window, const RGNDATA *dirty) override;
+	HRESULT BeginScene(void) override { return D3D_OK; }
+	HRESULT EndScene(void) override { return D3D_OK; }
+	HRESULT Clear(DWORD count, const D3DRECT *rects, DWORD flags, D3DCOLOR color, float z, DWORD stencil) override;
+	HRESULT SetViewport(const D3DVIEWPORT9 *viewport) override { Viewport = *viewport; return D3D_OK; }
+	void SetGammaRamp(UINT swap_chain, DWORD flags, const D3DGAMMARAMP *ramp) override;
+	HRESULT GetDisplayMode(UINT swap_chain, D3DDISPLAYMODE *mode) override;
+	HRESULT GetDeviceCaps(D3DCAPS9 *caps) override { *caps = Reference_Caps(); return D3D_OK; }
+	UINT GetAvailableTextureMem(void) override { return 1024u * 1024u * 1024u; }	// the browser doesn't tell
+	HRESULT EvictManagedResources(void) override { return D3D_OK; }
+	HRESULT ValidateDevice(DWORD *num_passes) override { *num_passes = 1; return D3D_OK; }
+
+	HRESULT CreateTexture(UINT width, UINT height, UINT levels, DWORD usage, D3DFORMAT format, D3DPOOL pool, RhiTexture **texture, HANDLE *shared_handle) override;
+	HRESULT CreateVertexBuffer(UINT length, DWORD usage, DWORD fvf, D3DPOOL pool, RhiVertexBuffer **buffer, HANDLE *shared_handle) override;
+	HRESULT CreateIndexBuffer(UINT length, DWORD usage, D3DFORMAT format, D3DPOOL pool, RhiIndexBuffer **buffer, HANDLE *shared_handle) override;
+	HRESULT CreateRenderTarget(UINT width, UINT height, D3DFORMAT format, D3DMULTISAMPLE_TYPE multisample, DWORD quality, BOOL lockable, RhiSurface **surface, HANDLE *shared_handle) override;
+	HRESULT CreateOffscreenPlainSurface(UINT width, UINT height, D3DFORMAT format, D3DPOOL pool, RhiSurface **surface, HANDLE *shared_handle) override;
+	HRESULT CreateAdditionalSwapChain(D3DPRESENT_PARAMETERS *, RhiSwapChain **swap_chain) override { *swap_chain = nullptr; return D3DERR_NOTAVAILABLE; }
+
+	HRESULT UpdateTexture(RhiBaseTexture *src, RhiBaseTexture *dst) override;
+	HRESULT UpdateSurface(RhiSurface *src, const RECT *src_rect, RhiSurface *dst, const POINT *dst_point) override;
+	HRESULT GetRenderTargetData(RhiSurface *render_target, RhiSurface *dst) override;
+	HRESULT GetFrontBufferData(UINT swap_chain, RhiSurface *dst) override;
+	HRESULT StretchRect(RhiSurface *src, const RECT *src_rect, RhiSurface *dst, const RECT *dst_rect, D3DTEXTUREFILTERTYPE filter) override;
+
+	HRESULT GetBackBuffer(UINT swap_chain, UINT index, D3DBACKBUFFER_TYPE type, RhiSurface **surface) override;
+	HRESULT GetRenderTarget(DWORD index, RhiSurface **surface) override;
+	HRESULT SetRenderTarget(DWORD index, RhiSurface *surface) override;
+	HRESULT GetDepthStencilSurface(RhiSurface **surface) override;
+	HRESULT SetDepthStencilSurface(RhiSurface *surface) override;
+
+	HRESULT SetTransform(D3DTRANSFORMSTATETYPE state, const D3DMATRIX *matrix) override;
+	HRESULT GetTransform(D3DTRANSFORMSTATETYPE state, D3DMATRIX *matrix) override;
+	HRESULT SetMaterial(const D3DMATERIAL9 *material) override { Material = *material; return D3D_OK; }
+	HRESULT SetLight(DWORD index, const D3DLIGHT9 *light) override;
+	HRESULT LightEnable(DWORD index, BOOL enable) override;
+	HRESULT SetRenderState(D3DRENDERSTATETYPE state, DWORD value) override;
+	HRESULT SetTextureStageState(DWORD stage, D3DTEXTURESTAGESTATETYPE type, DWORD value) override;
+	HRESULT SetSamplerState(DWORD sampler, D3DSAMPLERSTATETYPE type, DWORD value) override;
+	HRESULT SetTexture(DWORD stage, RhiBaseTexture *texture) override;
+	HRESULT SetNPatchMode(float) override { return D3D_OK; }
+	HRESULT SetSoftwareVertexProcessing(BOOL) override { return D3D_OK; }
+
+	HRESULT SetFVF(DWORD fvf) override { FVF = fvf; return D3D_OK; }
+	HRESULT SetVertexShader(void *) override { return D3D_OK; }
+	HRESULT SetStreamSource(UINT stream, RhiVertexBuffer *buffer, UINT offset, UINT stride) override;
+	HRESULT SetIndices(RhiIndexBuffer *buffer) override;
+	HRESULT DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UINT min_index, UINT num_vertices, UINT start_index, UINT prim_count) override;
+
+	HRESULT LoadSurfaceFromSurface(RhiSurface *dst, const RECT *dst_rect, RhiSurface *src, const RECT *src_rect, DWORD filter, D3DCOLOR color_key) override;
+	HRESULT SaveSurfaceToFile(const char *path, RhiImageFileFormat format, RhiSurface *surface) override;
+	HRESULT CreateTextureChecked(UINT width, UINT height, UINT levels, DWORD usage, D3DFORMAT format, D3DPOOL pool, RhiTexture **texture) override;
+	HRESULT CreateTextureFromFile(const char *, UINT, RhiTexture **texture) override { *texture = nullptr; return E_NOTIMPL; }
+	HRESULT FilterTexture(RhiBaseTexture *texture, UINT src_level, DWORD filter) override;
+
+	// For the resources (wg_resources.cpp)
+	bool Create_Image(GpuImage &image, WGPUTextureFormat format, unsigned width, unsigned height, unsigned levels, WGPUTextureUsage usage);
+	void Destroy_Image(GpuImage &image);			// once the recorded commands are done with it
+	WGPUBuffer Create_Buffer(size_t size, WGPUBufferUsage usage);
+	void Destroy_Buffer(WGPUBuffer buffer);			// likewise
+	void Mark_Used(uint64_t &used_in) const { used_in = Submission; }
+	void Before_Change(uint64_t used_in) { if (used_in == Submission) Flush(); }
+	WGPUQueue Get_Queue(void) const { return Queue; }
+	bool Has_Bc(void) const { return HasBc; }
+
+private:
+	~Device();
+
+	// wg_device.cpp
+	void Set_Default_State(void);
+	bool Create_Default_Targets(void);
+	GpuImage *Color_Target(void) { return RenderTarget != nullptr ? RenderTarget->Get_Gpu_Image() : nullptr; }
+	GpuImage *Depth_Target(void);
+	bool Begin_Rendering(void);
+	void End_Rendering(void);
+	void Flush(void);
+	void Forget_Bindings(void);
+	void Clear_Part(const D3DRECT &area, DWORD flags, D3DCOLOR color, float z, DWORD stencil);
+	void Blit(WGPUTextureView target, WGPUTextureFormat format, unsigned width, unsigned height, const RECT *area, GpuImage &source, const RECT *source_area, bool linear, bool gamma);
+
+	// wg_draw.cpp
+	bool Create_Draw_Resources(void);
+	void Destroy_Draw_Resources(void);
+	WGPURenderPipeline Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, WGPUColorWriteMask mask, bool depth, bool write_z, bool write_stencil);
+	uint8_t *Allocate(Ring &ring, size_t size, size_t alignment, uint32_t &offset);
+	bool Fits(size_t geometry_bytes) const;
+	WGPURenderPipeline Get_Pipeline(D3DPRIMITIVETYPE type);
+	WGPUSampler Get_Sampler(unsigned stage);
+	WGPUBindGroup Get_Texture_Group(GpuImage &image0, GpuImage &image1, WGPUSampler sampler0, WGPUSampler sampler1);
+
+	std::atomic<ULONG> Refs{1};
+	WGPUDevice Dev;
+	WGPUQueue Queue = nullptr;
+	WGPUInstance Instance = nullptr;
+	WGPUSurface Canvas = nullptr;
+	unsigned CanvasWidth = 0, CanvasHeight = 0;
+	bool HasBc = false;
+	D3DPRESENT_PARAMETERS Params;
+
+	// Recording
+	WGPUCommandEncoder Encoder = nullptr;
+	WGPURenderPassEncoder Pass = nullptr;
+	uint64_t Submission = 1;
+	Ring Geometry;		// vertices and indices
+	Ring Constants;
+	DWORD PendingClear = 0;		// D3DCLEAR_* of the whole target, done when its pass begins
+	D3DCOLOR ClearColor = 0;
+	float ClearZ = 1.0f;
+	DWORD ClearStencil = 0;
+	std::vector<WGPUTexture> DeadTextures;
+	std::vector<WGPUBuffer> DeadBuffers;
+	uint32_t NextImageId = 1;
+
+	// What the open pass has bound
+	WGPURenderPipeline BoundPipeline = nullptr;
+	WGPUBindGroup BoundTextures = nullptr;
+	uint32_t BoundConstants = ~0u;
+	WGPUBuffer BoundVertices = nullptr, BoundIndices = nullptr;
+	uint32_t BoundVertexOffset = 0;
+	bool BoundWideIndices = false;
+	D3DVIEWPORT9 BoundViewport = {};
+	DWORD BoundStencilRef = 0, BoundBlendFactor = 0;
+
+	// Draw resources
+	WGPUShaderModule FfpModule = nullptr, ClearModule = nullptr, BlitModule = nullptr;
+	WGPUBindGroupLayout ConstantsLayout = nullptr, TexturesLayout = nullptr;
+	WGPUPipelineLayout Layout = nullptr;
+	WGPUBindGroup ConstantsGroup = nullptr;
+	WGPUBuffer DefaultAttributes = nullptr;
+	GpuImage Dummy;
+	uint32_t LastConstants = ~0u;		// offset of the last draw's constants, if still in the ring
+	std::unordered_map<uint64_t, WGPURenderPipeline> Pipelines;
+	std::unordered_map<uint64_t, WGPUSampler> Samplers;
+	struct TextureGroupKey
+	{
+		uint32_t Image0, Image1;
+		WGPUSampler Sampler0, Sampler1;
+		bool operator==(const TextureGroupKey &o) const { return Image0 == o.Image0 && Image1 == o.Image1 && Sampler0 == o.Sampler0 && Sampler1 == o.Sampler1; }
+	};
+	struct TextureGroupHash
+	{
+		size_t operator()(const TextureGroupKey &k) const
+		{
+			uint64_t h = (uint64_t(k.Image0) << 32 | k.Image1) * 0x9E3779B97F4A7C15ull;
+			h ^= (uint64_t(uintptr_t(k.Sampler0)) << 20 ^ uint64_t(uintptr_t(k.Sampler1))) * 0xC2B2AE3D27D4EB4Full;
+			return size_t(h ^ (h >> 32));
+		}
+	};
+	std::unordered_map<TextureGroupKey, WGPUBindGroup, TextureGroupHash> TextureGroups;
+
+	// Targets
+	Surface *BackBuffer = nullptr;
+	Surface *AutoDepth = nullptr;
+	Surface *RenderTarget = nullptr;
+	Surface *DepthStencil = nullptr;
+	GpuImage FittingDepth;		// for targets of another size than the depth buffer (WebGPU wants equal sizes)
+	D3DVIEWPORT9 Viewport = {};
+	float Ramp[64][4];
+
+	// D3D9 state
+	D3DMATRIX Transforms[512];
+	DWORD RenderStates[256];
+	DWORD StageStates[8][33];
+	DWORD SamplerStates[8][14];
+	D3DMATERIAL9 Material;
+	D3DLIGHT9 Lights[8];
+	BOOL LightEnabled[8];
+	RhiBaseTexture *Textures[8] = {};
+	VertexBuffer *Stream = nullptr;
+	UINT StreamOffset = 0;
+	UINT StreamStride = 0;
+	IndexBuffer *Indices = nullptr;
+	DWORD FVF = 0;
+};
+
+} // namespace wgrhi

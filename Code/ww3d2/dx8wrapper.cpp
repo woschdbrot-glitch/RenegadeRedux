@@ -648,10 +648,10 @@ static void Get_First_Resolution(bool windowed, int &width, int &height)
 	width = known ? int(mode.dmPelsWidth) : 1280;
 	height = known ? int(mode.dmPelsHeight) : 720;
 #else
-	// No real window/monitor yet on this platform; see docs/WEB_STATUS.md, milestone M3.
-	(void)windowed;
-	width = 1280;
-	height = 720;
+	D3DDISPLAYMODE mode = {};
+	const bool known = !windowed && SUCCEEDED(DX8Wrapper::_Get_D3D8()->GetAdapterDisplayMode(0, &mode)) && mode.Width > 0 && mode.Height > 0;
+	width = known ? int(mode.Width) : 1280;
+	height = known ? int(mode.Height) : 720;
 #endif
 }
 
@@ -898,8 +898,7 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 			}
 		}
 #else
-		// No window to style yet on this platform: no RHI backend draws through a real window
-		// here before M3 (WebGPU), see docs/WEB_STATUS.md.
+		// The window (a page's canvas) has its size already; the picture is scaled to it.
 		resize_window = false;
 #endif
 // End Denzil - DX window initialzaion
