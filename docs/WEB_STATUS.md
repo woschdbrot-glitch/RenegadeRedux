@@ -29,8 +29,22 @@ Mission 1 von Anfang bis Ende im Browser.
   Nachladen, Pausenmenü, Resume. Der Druck auf Escape ist nur nachgestellt
   (`document.exitPointerLock()`), eine echte Taste kann Playwright hier nicht prüfen.
 - `?level=...` übergibt das Level jetzt dem Spieler (`--capture-hand-over`).
-- **Offen:** Ton, Speichern (Spielstände und Einstellungen über Neuladen hinweg),
-  Mission 1 durchspielen.
+- **Erledigt: Ton.** Dieselbe OpenAL-Anbindung wie unter Windows, im Browser über Emscriptens
+  OpenAL (Web Audio). Statt FFmpeg liest `WWAudio/openal/SoundFile.cpp` die Tondateien: WAV (PCM,
+  IMA ADPCM; 35 Proben bitgenau gegen Pythons `audioop` geprüft) und MP3 über Emscriptens Port von
+  mpg123 1.26.2 (LGPL 2.1, https://www.mpg123.de). Signal in Firefox und Chromium gemessen (Menü,
+  Tutorial, M01), aber nicht angehört. Browser geben Ton erst nach dem ersten Klick oder
+  Tastendruck frei. Es fehlen der zuschaltbare Raumhall und der Kopfhörermodus (kann der Browser so nicht).
+  Falle: `BufferedFileClass::Seek` springt bei negativen Schritten mit `SEEK_CUR` falsch;
+  `SoundFile.cpp` umgeht das.
+- **Erledigt: Speichern.** `shell.html` kopiert `Data/save`, `Data/config` und die
+  Einstellungsdatei (`/libsdl/W3DHub/OpenW3D`) bei jeder Änderung (Prüfung alle 0,5 s) nach OPFS
+  (`Saved/`) und vor dem Start zurück. Schließen in dieser halben Sekunde: Der Browser fragt nach.
+  Export und Import als eine JSON-Datei über die Links oben. Geprüft: Quicksave, Neuladen, Laden,
+  Löschen, Lautstärke, Export/Import. Die Uhrzeit in der Liste ist UTC (derselbe Code wie unter Windows),
+  nach einem Import zählt der Zeitpunkt des Imports. Der Browser darf OPFS bei knapper Festplatte
+  leeren (`navigator.storage.persist()` wird nicht angefragt, Firefox fragt dafür nach).
+- **Offen:** Mission 1 von Anfang bis Ende durchspielen (Abnahme durch den Inhaber). Videos fehlen (Bink).
 
 **M3 (Erstes Bild) – abgenommen am 2026-12-26** (der Inhaber hat auch das Tutorial
 gestartet). Ziel: WebGPU-Backend mit Fixed-Function-Shader; Abnahme: Hauptmenü sichtbar und

@@ -27,12 +27,13 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Renegade Web (M3 Test)</title>
+<title>Renegade Web (Test)</title>
 <style>
 	html, body { height: 100%; margin: 0; }
 	body { font-family: sans-serif; background: #111; color: #ddd; display: flex; flex-direction: column; }
 	#bar { flex: none; font-size: 0.8em; padding: 0.4em 1em; background: #222; }
 	#bar a { color: #9cf; margin-left: 1em; }
+	#saveError { margin-left: 1em; }
 	#panel { flex: 1; overflow: auto; padding: 1em 2em; }
 	#stage { flex: 1; min-height: 0; overflow: hidden; display: none; align-items: center; justify-content: center; background: #000; }
 	#canvas { flex: none; display: block; outline: none; }
@@ -42,8 +43,10 @@
 </style>
 </head>
 <body>
-<div id="bar"><span id="running">M3-Test</span>
-<a href="?">Hauptmenü</a><a href="?level=M01.mix">Level M01</a><a href="#" id="toggle">Protokoll</a></div>
+<div id="bar"><span id="running">Test</span>
+<a href="?">Hauptmenü</a><a href="?level=M01.mix">Level M01</a><a href="#" id="toggle">Protokoll</a>
+<a href="#" id="exportSaves">Spielstände herunterladen</a><a href="#" id="importSaves">Spielstände einspielen</a>
+<input id="importInput" type="file" accept=".json" style="display:none"><span id="saveError" class="error"></span></div>
 <div id="panel">
 <p>Ordner mit der eigenen Renegade-Installation auswählen (den Hauptordner des Spiels, in dem auch
 der Ordner &bdquo;Data&ldquo; liegt). Die Daten werden in den privaten Browser-Speicher kopiert und nirgendwohin gesendet.</p>
@@ -201,6 +204,190 @@ async function populateEngineFilesystem() {
 	}
 }
 
+// Savegames and settings. The engine writes them into its virtual filesystem, which is gone when the page
+// closes, so copy them into OPFS as they change and back before the engine starts.
+const SAVED_FOLDERS = {		// name in OPFS below "Saved": the engine's folder
+	save: "/Data/save",
+	config: "/Data/config",
+	settings: "/libsdl/W3DHub/OpenW3D",
+};
+let savedFiles = null;		// "save/name.sav": { time, bytes } as last copied; null as long as nothing may be copied
+let savingNow = null;
+
+async function getSavedDir(folder) {
+	const root = await navigator.storage.getDirectory();
+	return (await root.getDirectoryHandle("Saved", { create: true })).getDirectoryHandle(folder, { create: true });
+}
+
+async function readSavedFiles() {
+	const files = {};
+	for (const folder in SAVED_FOLDERS) {
+		for await (const [name, handle] of (await getSavedDir(folder)).entries()) {
+			const file = await handle.getFile();
+			files[folder + "/" + name] = { time: file.lastModified, bytes: new Uint8Array(await file.arrayBuffer()) };
+		}
+	}
+	return files;
+}
+
+async function writeSavedFile(path, bytes) {
+	const [folder, name] = path.split("/");
+	const writable = await (await (await getSavedDir(folder)).getFileHandle(name, { create: true })).createWritable();
+	await writable.write(bytes);
+	await writable.close();		// replaces the old file only now, so a page closed too early leaves that intact
+}
+
+async function restoreSavedFiles() {
+	const files = await readSavedFiles();
+	for (const folder in SAVED_FOLDERS) {
+		Module.FS.mkdirTree(SAVED_FOLDERS[folder]);
+	}
+	for (const path in files) {
+		const [folder, name] = path.split("/");
+		const target = SAVED_FOLDERS[folder] + "/" + name;
+		Module.FS.writeFile(target, files[path].bytes);
+		Module.FS.utime(target, files[path].time, files[path].time);	// the menu shows when a game was saved
+	}
+	savedFiles = files;
+}
+
+// What the engine has changed since the last copy: { path: new contents, or null if deleted }
+function changedFiles() {
+	const changes = {};
+	const present = new Set();
+	for (const folder in SAVED_FOLDERS) {
+		for (const name of Module.FS.readdir(SAVED_FOLDERS[folder])) {
+			const source = SAVED_FOLDERS[folder] + "/" + name;
+			const stat = Module.FS.stat(source);
+			if (!Module.FS.isFile(stat.mode)) {
+				continue;
+			}
+			const path = folder + "/" + name;
+			present.add(path);
+			const old = savedFiles[path];
+			if (old && old.time === stat.mtime.getTime() && old.bytes.length === stat.size) {
+				continue;
+			}
+			const bytes = Module.FS.readFile(source);
+			// The settings are often written again without any change
+			if (old && old.bytes.length === bytes.length && old.bytes.every((value, index) => value === bytes[index])) {
+				old.time = stat.mtime.getTime();
+				continue;
+			}
+			changes[path] = { time: stat.mtime.getTime(), bytes: bytes };
+		}
+	}
+	for (const path in savedFiles) {
+		if (!present.has(path)) {
+			changes[path] = null;
+		}
+	}
+	return changes;
+}
+
+async function copyChangedFiles() {
+	const changes = changedFiles();
+	for (const path in changes) {
+		if (changes[path]) {
+			await writeSavedFile(path, changes[path].bytes);
+			savedFiles[path] = changes[path];
+		} else {
+			const [folder, name] = path.split("/");
+			await (await getSavedDir(folder)).removeEntry(name).catch((e) => {
+				if (e.name !== "NotFoundError") {
+					throw e;
+				}
+			});
+			delete savedFiles[path];
+		}
+	}
+}
+
+function saveChanges() {
+	if (savedFiles && !savingNow) {
+		savingNow = copyChangedFiles().then(() => {
+			document.getElementById("saveError").textContent = "";
+		}, (e) => {
+			document.getElementById("saveError").textContent = "Spielstand nicht gesichert: " + e.message;
+		}).finally(() => { savingNow = null; });
+	}
+	return savingNow;
+}
+setInterval(saveChanges, 500);
+document.addEventListener("visibilitychange", saveChanges);
+// Closing or reloading the page within that half second after saving: let the browser ask first.
+window.addEventListener("beforeunload", (e) => {
+	if (savedFiles && (savingNow || Object.keys(changedFiles()).length > 0)) {
+		saveChanges();
+		e.preventDefault();
+	}
+});
+
+document.getElementById("exportSaves").onclick = async (e) => {
+	e.preventDefault();
+	await saveChanges();
+	const files = await readSavedFiles();
+	if (!Object.keys(files).some((path) => path.startsWith("save/"))) {
+		alert("Es gibt noch keine Spielstände.");
+		return;
+	}
+	const content = { format: "renegade-web-saves", version: 1, files: {} };
+	for (const path in files) {
+		let text = "";
+		for (let at = 0; at < files[path].bytes.length; at += 8192) {
+			text += String.fromCharCode(...files[path].bytes.subarray(at, at + 8192));
+		}
+		content.files[path] = btoa(text);
+	}
+	const link = document.createElement("a");
+	link.href = URL.createObjectURL(new Blob([JSON.stringify(content)], { type: "application/json" }));
+	link.download = "renegade-spielstaende-" + new Date().toISOString().slice(0, 10) + ".json";
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+};
+
+document.getElementById("importSaves").onclick = (e) => {
+	e.preventDefault();
+	document.getElementById("importInput").click();
+};
+document.getElementById("importInput").onchange = async (e) => {
+	const file = e.target.files[0];
+	e.target.value = "";
+	if (!file) {
+		return;
+	}
+	try {
+		const files = {};
+		try {
+			const content = JSON.parse(await file.text());
+			if (content.format !== "renegade-web-saves" || content.version !== 1) {
+				throw new Error();
+			}
+			for (const path in content.files) {
+				const [folder, name, more] = path.split("/");
+				if (!Object.hasOwn(SAVED_FOLDERS, folder) || !name || more !== undefined) {
+					throw new Error();
+				}
+				files[path] = Uint8Array.from(atob(content.files[path]), (c) => c.charCodeAt(0));
+			}
+		} catch (error) {
+			throw new Error("Das ist keine Datei mit Spielständen von dieser Seite.");
+		}
+		if (!confirm("Spielstände und Einstellungen aus dieser Datei einspielen? Gleichnamige Spielstände werden ersetzt, "
+			+ "ein laufendes Spiel wird beendet.")) {
+			return;
+		}
+		await saveChanges();
+		savedFiles = null;		// the running engine must not write its own over them
+		for (const path in files) {
+			await writeSavedFile(path, files[path]);
+		}
+		location.reload();
+	} catch (error) {
+		alert(error.message);
+	}
+};
+
 // "?level=M01.mix" loads that level right after the menu.
 // Uses the engine's own unattended test mode (Code/Commando/rendercapture.cpp), playing on for a year.
 function engineArguments() {
@@ -274,6 +461,7 @@ async function startEngine() {
 	logLine("Starte Engine...");
 	Module.preinitializedWebGPUDevice = await getGraphicsDevice();
 	await populateEngineFilesystem();
+	await restoreSavedFiles();
 	logLine("Dateien bereit, rufe main() auf.");
 	showPanel(false);
 	fitCanvas();
@@ -355,7 +543,7 @@ var Module = {
 	canvas: document.getElementById("canvas"),
 	noInitialRun: true,
 	postMainLoop: countFrame,
-	onExit: (code) => engineStopped("Engine beendet (Code " + code + ")."),
+	onExit: (code) => { saveChanges(); engineStopped("Engine beendet (Code " + code + ")."); },
 	print: logLine,
 	printErr: logLine,
 	onRuntimeInitialized: main,
