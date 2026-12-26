@@ -87,7 +87,7 @@
                 "W3D_TOOLS": "OFF",
                 "W3D_FDS": "OFF",
                 "W3D_BUILD_OPTION_FFMPEG": "OFF",
-                "W3D_BUILD_OPTION_FREETYPE": "OFF",
+                "W3D_BUILD_OPTION_FREETYPE": "ON",
                 "BUILD_TESTING": "OFF"
             }
         }

@@ -46,8 +46,8 @@
 // freeetype implementation adapted from https://github.com/Fighter19/CnC_Generals_Zero_Hour/commit/e99e2dcf0a61169363f09897dc0748705256ae58
 #include <ft2build.h>
 #include FT_FREETYPE_H
-#include FT_SFNT_NAMES_H
-#include FT_TRUETYPE_IDS_H
+#include FT_MODULE_H
+#include FT_TRUETYPE_TABLES_H
 
 std::unordered_map<std::string, std::string> FontCharsClass::FontFiles;
 
@@ -1055,7 +1055,6 @@ void	Render2DSentenceClass::Force_Alpha( float alpha )
 FontCharsClass::FontCharsClass (void) :
 #ifdef OPENW3D_FREETYPE_BUILD
 	CharAscent(0),
-	PixelOverlap(0),
 	FtLibrary(	nullptr ),
 	FtFace(	nullptr ),
 #elif defined _WIN32
@@ -1080,6 +1079,10 @@ FontCharsClass::FontCharsClass (void) :
 	FT_Error error = FT_Init_FreeType(&FtLibrary);
 	if (error != FT_Err_Ok) {
 		WWDEBUG_SAY(("Failed to initialize freetype library\n"));
+	} else {
+		// Fit the letters to the pixels in both directions, like the text Windows draws for the game.
+		FT_UInt version = 35;
+		FT_Property_Set(FtLibrary, "truetype", "interpreter-version", &version);
 	}
 #endif
 	return ;
@@ -1211,77 +1214,62 @@ FontCharsClass::Blit_Char (unichar_t ch, uint16 *dest_ptr, int dest_stride, int 
 }
 
 #ifdef OPENW3D_FREETYPE_BUILD
+// Draws a letter the way Store_GDI_Char gets it from Windows: same size, place and synthetic bold.
 const FontCharsClass::CharDataStruct *FontCharsClass::Store_Freetype_Char(unichar_t ch)
 {
-    WWASSERT_PRINT(FtFace != nullptr, "FreetypeFace not initialized");
-    FT_UInt glyph_index = FT_Get_Char_Index(FtFace, ch);
-    // load glyph image into the slot (erase previous one)
-    FT_Error error = FT_Load_Glyph(FtFace, glyph_index, FT_LOAD_DEFAULT);
-    if (error) {
-        WWDEBUG_SAY(("Failed to load character(%i) from font\n", ch));
-        return nullptr;
-    }
-    // convert to an anti-aliased bitmap
-    error = FT_Render_Glyph(FtFace->glyph, FT_RENDER_MODE_NORMAL);
-    if (error) {
-			WWDEBUG_SAY(("Failed to render character(%i) from font\n", ch));
-			return nullptr;
-    }
-    int x_pos = 0;
-    if (ch == 'W') {
-        x_pos = 1;
-    }
-    unsigned int char_width = FtFace->glyph->advance.x >> 6;
-    // Sometimes for some reason the bitmap is wider than the advancement.
-    // This does not work with this font rendering approach
-    if (char_width < FtFace->glyph->bitmap.width + FtFace->glyph->bitmap_left) {
-        char_width = FtFace->glyph->bitmap.width + FtFace->glyph->bitmap_left;
-    }
-    char_width += PixelOverlap + x_pos;
+	int char_width = 0;
+	const FT_GlyphSlot glyph = FtFace != nullptr ? FtFace->glyph : nullptr;
+	const bool drawn = glyph != nullptr &&
+		FT_Load_Glyph(FtFace, FT_Get_Char_Index(FtFace, ch), FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL) == FT_Err_Ok;
 
-		//
-		//	Get a pointer to the surface that this character should use
-		//
-    Update_Current_Buffer(char_width);
-    uint16* curr_buffer_p = BufferList[BufferList.Count () - 1];
-		curr_buffer_p += CurrPixelOffset;
-    // We might need a memset
+	// The same shift as in Store_GDI_Char
+	int x_pos = 0;
+	if ((ch == 'W' || ch == 'V') && GDIFontName.Compare_No_Case("Arial MT") == 0) {
+		x_pos = 1;
+	}
+	const int bold = IsBold && drawn && (FtFace->style_flags & FT_STYLE_FLAG_BOLD) == 0 ? 1 : 0;
+	if (drawn) {
+		char_width = std::max(0, int((glyph->advance.x + 32) >> 6) + x_pos + bold);
+	}
 
-    int x_offset = FtFace->glyph->bitmap_left;
-    int descent = (CharHeight - CharAscent) / 2;
-    int y_offset = (CharHeight - FtFace->glyph->bitmap_top) - descent ;
+	Update_Current_Buffer(char_width);
+	uint16 *letter = BufferList[BufferList.Count () - 1] + CurrPixelOffset;
+	if (drawn) {
+		const FT_Bitmap &bitmap = glyph->bitmap;
+		const int left = glyph->bitmap_left + x_pos;
+		const int top = CharAscent - glyph->bitmap_top;
+		for (int row = 0; row < int(bitmap.rows); ++row) {
+			const int y = top + row;
+			if (y < 0 || y >= CharHeight) {
+				continue;
+			}
+			const uint8_t *pixels = bitmap.buffer + row * bitmap.pitch;
+			for (int col = 0; col < int(bitmap.width) + bold; ++col) {
+				const int x = left + col;
+				if (x < 0 || x >= char_width) {
+					continue;
+				}
+				// Bold is the letter drawn twice, one pixel apart
+				int value = col < int(bitmap.width) ? pixels[col] : 0;
+				if (bold != 0 && col > 0) {
+					value = std::max(value, int(pixels[col - 1]));
+				}
+				letter[y * char_width + x] = uint16((value != 0 ? 0x0FFF : 0) | ((value >> 4) << 12));
+			}
+		}
+	}
 
-    // Render the bitmap
-    unsigned int cols_to_render = std::min(FtFace->glyph->bitmap.width + x_offset, char_width) - x_offset;
-    unsigned int rows_to_render = std::min(FtFace->glyph->bitmap.rows + y_offset, (unsigned int)CharHeight) - y_offset;
-    for (unsigned int row = 0; row < rows_to_render; row++) {
-        int index = row * FtFace->glyph->bitmap.pitch;
-        int dst_index = (y_offset + row) * char_width;
-        for (unsigned int col = 0u; col < cols_to_render; col++) {
-            uint8_t pixel_value = FtFace->glyph->bitmap.buffer[index + col];
-            uint16_t pixel_color = 0;
-
-            if (pixel_value != 0) {
-                pixel_color = 0x0FFF;
-            }
-
-            curr_buffer_p[dst_index + x_offset + col] = pixel_color | ((pixel_value >> 4) << 12);
-        }
-    }
-
-    CharDataStruct *char_data = new CharDataStruct;
-    char_data->Value = ch;
-    char_data->Width = (int16_t)char_width;
-    char_data->Buffer = BufferList[BufferList.Count () - 1] + CurrPixelOffset;
-
-    if (ch < 256) {
-        ASCIICharArray[ch] = char_data;
-    } else {
-        UnicodeCharArray[ch - FirstUnicodeChar] = char_data;
-    }
-
-    CurrPixelOffset += (char_width * CharHeight);
-    return char_data;
+	CharDataStruct *char_data = new CharDataStruct;
+	char_data->Value = ch;
+	char_data->Width = short(char_width);
+	char_data->Buffer = letter;
+	if (ch < 256) {
+		ASCIICharArray[ch] = char_data;
+	} else {
+		UnicodeCharArray[ch - FirstUnicodeChar] = char_data;
+	}
+	CurrPixelOffset += char_width * CharHeight;
+	return char_data;
 }
 #elif defined _WIN32
 ////////////////////////////////////////////////////////////////////////////////////
@@ -1431,46 +1419,22 @@ void FontCharsClass::Add_Font(const char *filename)
 {
 	FT_Library lib;
 	FT_Face face;
-	FT_Init_FreeType(&lib);
 	FT_Error error = FT_Init_FreeType(&lib);
-
 	if (error != FT_Err_Ok) {
-		WWDEBUG_SAY(("Failed to initialize freetype library\n"));
+		LogFtError("Failed to initialize freetype library", error);
+		return;
 	}
 
 	error = FT_New_Face(lib, filename, 0, &face);
 	if (error != FT_Err_Ok) {
-			LogFtError("Failed to load Freetype face from file", error);
-			FT_Done_FreeType(lib);
-			return;
-	}
-	
-	
-	FT_UInt name_count = FT_Get_Sfnt_Name_Count(face);
-	std::string font_name;
-
-	// get family
-	for (unsigned i = 0; i < name_count; ++i) {
-		FT_SfntName name;
-		FT_Get_Sfnt_Name(face, i, &name);
-
-		if(name.name_id == TT_NAME_ID_FONT_FAMILY && *name.string != '\0') {
-			font_name.append(
-				reinterpret_cast<char *>(name.string),
-				name.string_len);
-			break;
+		LogFtError("Failed to load Freetype face from file", error);
+	} else {
+		if (face->family_name != nullptr) {
+			WWDEBUG_SAY(("Loaded font called '%s' from file at '%s'\n", face->family_name, filename));
+			FontFiles.emplace(face->family_name, filename);
 		}
+		FT_Done_Face(face);
 	}
-
-	WWDEBUG_SAY(("Loaded font called '%s' from file at '%s'\n", font_name.c_str(), filename));
-	
-	auto it = FontFiles.find(font_name);
-
-	if (it == FontFiles.end()) {
-		FontFiles[font_name] = filename;
-	}
-
-	FT_Done_Face(face);
 	FT_Done_FreeType(lib);
 }
 
@@ -1486,7 +1450,8 @@ void FontCharsClass::Remove_Font(const char *filename)
 
 bool FontCharsClass::Locate_Font_FontConfig(const char *font_name, StringClass &font_file_path)
 {
-	font_file_path = FontFiles[font_name].c_str();
+	const auto found = FontFiles.find(font_name);
+	font_file_path = found != FontFiles.end() ? found->second.c_str() : "";
 	WWDEBUG_SAY(("Found font file '%s' for font '%s\n", font_file_path.Peek_Buffer(), font_name));
 	if (!font_file_path.Is_Empty()) {
 		return true;
@@ -1507,11 +1472,7 @@ void FontCharsClass::Create_Freetype_Font(const char *font_name)
 	//
 	const int dotsPerInch = 96; // always use 96.	jba.
 	int font_height = FT_MulDiv (PointSize, dotsPerInch, 72);
-	PixelOverlap = (-font_height)/8;
-
-	// Sanity check in case of perversion. :)
-	if (PixelOverlap<0) PixelOverlap = 0;
-	if (PixelOverlap>4) PixelOverlap = 4;
+	CharHeight = font_height;		// for the case that there is no font
 
 	//
 	//	Locate the font
@@ -1542,15 +1503,15 @@ void FontCharsClass::Create_Freetype_Font(const char *font_name)
 			return;
 	}
 
-	// Use the same metric calculation as Wine does in their GDI emulation layer
-	// See https://github.com/NVIDIA/winex_lgpl/blob/master/winex/dlls/gdi/freetype.c#L3027
-	if (FT_IS_SCALABLE(FtFace)) {
-			CharAscent = FT_MulFix(FtFace->ascender, FtFace->size->metrics.y_scale) >> 6;
-			int descent = -FT_MulFix(FtFace->descender, FtFace->size->metrics.y_scale) >> 6;
-			CharHeight = CharAscent + descent;
-	} else {
-			WWDEBUG_SAY(("Require a scalable font. Font=%s\n", font_name));
+	// Windows takes the height of a line from the font's OS/2 table.
+	int ascender = FtFace->ascender, descender = -FtFace->descender;
+	const TT_OS2 *os2 = static_cast<const TT_OS2 *>(FT_Get_Sfnt_Table(FtFace, FT_SFNT_OS2));
+	if (os2 != nullptr && os2->usWinAscent + os2->usWinDescent != 0) {
+		ascender = os2->usWinAscent;
+		descender = os2->usWinDescent;
 	}
+	CharAscent = int((FT_MulFix(ascender, FtFace->size->metrics.y_scale) + 32) >> 6);
+	CharHeight = CharAscent + int((FT_MulFix(descender, FtFace->size->metrics.y_scale) + 32) >> 6);
 }
 
 void FontCharsClass::Free_Freetype_Font()

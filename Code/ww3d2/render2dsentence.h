@@ -125,7 +125,6 @@ private:
 #ifdef OPENW3D_FREETYPE_BUILD
 	static std::unordered_map<std::string, std::string> FontFiles;
 	int CharAscent;
-	int PixelOverlap;
 	FT_Library FtLibrary;
 	FT_Face FtFace;
 #elif defined _WIN32
