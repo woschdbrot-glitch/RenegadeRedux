@@ -21,6 +21,23 @@ dass die Engine die MIX-Archive des Inhabers liest und ein Level ohne Bild
 lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
 
 **M5 (Moderne Grafik) – in Arbeit seit 2026-12-26.** Abnahme: Vergleichsbilder und Bildrate je Effekt.
+- **Erledigt, Punkt 1: Originalbild.** 3 Level mit je 8 Blicken bei 1280x720 gegen den Windows-Bau (Chromium): Zahl der
+  Pixel mit mehr als 8/255 Unterschied M13 bis 0,1 %, M01 bis 0,4 %, M00 bis 1,7 % (Schriftgröße der HUD-Meldung wegen der
+  Windows-Skalierung, einzelne Blattpixel). Das Web-Bild ist gleichmäßig 0,8/255 dunkler: die Gammarampe des Spiels, die
+  der Windows-Bau erst nach der Aufnahme anwendet.
+- **Erledigt, Punkt 2: Auflösung, Filterung, Kantenglättung.** Die Zeichenfläche liegt auf ganzen Bildschirmpixeln, das
+  Spiel zeichnet genau so viele (`Commando/web/canvassize.cpp`), auch nach Größenänderung und F11. Anisotrope Filterung
+  16x ist die Vorgabe (auch unter Windows, solange nichts anderes gespeichert ist); schon gespeicherte Werte gelten weiter.
+  Kantenglättung: 4x MSAA nur für die 3D-Welt, mit Alpha-to-Coverage für Blätter und Zäune (`rhi/webgpu/wg_scene.cpp`);
+  Schalter "Smooth edges" (`Antialiasing`, Vorgabe an, wirkt sofort).
+- **Erledigt, Punkt 3: HDR, Tonemapping, Bloom** wie im Vulkan-Teil, Schalter "HDR and bloom" (Vorgabe aus, wirkt nach
+  Neuladen). M00 gegen Windows mit HDR: höchstens 1,7 % der Pixel weichen um mehr als 8/255 ab.
+- Bildrate ohne Bildschirmtakt, Firefox, 2560x1374, M00 am Start, RTX 5080: ohne Effekte 902, Kantenglättung 860, HDR 828,
+  beides 763 Bilder/s. In Chromium zählt die Messung dabei nicht zuverlässig (Bilder stauen sich vor der Grafikkarte).
+  Auf schwächeren Karten nicht gemessen.
+- Das Optionsmenü graut aus, was der jeweilige Renderer nicht kann (`Rhi_Supports_*`). Noch ohne Wirkung, aber wählbar:
+  HD textures, Headphone 3D audio, Room reverb.
+- Offen: Punkte 4 bis 7 (Schatten/SSAO; Wasser, Partikel, Wetter, Gras, Bäume; HD-Texturen; Nebel, Reflexionen, Upscaling).
 
 **M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
 Mission 1 von Anfang bis Ende im Browser.

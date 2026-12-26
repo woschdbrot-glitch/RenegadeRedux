@@ -581,6 +581,7 @@ public:
 
 class	SystemSettingEntryTextureFilterMode : public SystemSettingEntryEnum {
 public:
+	SystemSettingEntryTextureFilterMode( void ) { Selection = Get_Enum(); }
 	const char * Get_Name( void ) override	{ return "TextureFilterMode"; }
 	const char * Get_Help( void ) override	{ return "TEXTURE_FILTER_MODE <mode> - 0=bilinear 1=trilinear 2=anisotropic."; }
 	virtual	int Get_Enum( void ) override { return WW3D::Get_Texture_Filter(); }
