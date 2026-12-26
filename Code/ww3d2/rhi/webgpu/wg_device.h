@@ -38,6 +38,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -145,6 +146,8 @@ public:
 	bool Water = false;		// a water surface
 	bool WaterMirror = false;	// its painted reflection
 	int Sky = 0;			// 1 a layer of clouds, 2 the sun's disc
+	int Tree = 0;			// leaves: 1 + their kind, -1 a trunk (wg_trees.cpp)
+	std::string Name;		// the file's, in small letters
 	bool Halo = false;		// a glow that sits on its lamp, not a particle
 
 private:
@@ -309,6 +312,17 @@ public:
 	void LevelChanged(void) override;
 	void SetTextureName(RhiBaseTexture *texture, const char *name) override;
 
+	struct GrassTuft			// vertex format of wg_grass.cpp, one per instance
+	{
+		float position[3];
+		int8_t normal[4];	// w = its kind
+		float uv[2];
+		uint32_t color;		// ground vertex colour (D3DCOLOR), alpha = how much grass grows here; 0 = none any more
+		uint16_t rank;		// place in its cell's drawing order: distance thins out the last ones
+		uint16_t seed;
+	};
+	struct TreeVertex { float position[3]; int8_t normal[4]; float uv[2]; uint8_t shape[4]; };	// of wg_trees.cpp
+
 	static const int CASCADES = 3;		// shadow maps of growing size
 
 	// For the resources (wg_resources.cpp)
@@ -388,6 +402,72 @@ private:
 	void Note_Water_Surface(size_t vertex_begin, UINT num_vertices);
 	WGPURenderPipeline Get_Ground_Pipeline(const char *entry);
 
+	// wg_grass.cpp
+	struct GrassDraw			// a piece of the prelit level drawn in this frame
+	{
+		uint64_t Key, Shape;		// the piece at its place; the piece
+		int Type;					// kind of grass, -1 none
+		bool Blend, Wide;
+		Texture *Ground;
+		const Buffer *Vertices, *Indices;
+		uint32_t Stride, ColorOffset, UvOffset;
+		UINT FirstVertex, NumVertices, MinIndex, StartIndex, IndexCount;
+		D3DMATRIX World;
+	};
+	struct GrassCell { float Centre[3]; float Radius; uint32_t First, Count; };
+	struct GrassPatch			// the tufts of one grass layer
+	{
+		WGPUBuffer Buffer = nullptr;
+		bool Touched = false;		// Tufts has changed since it was sent
+		float Lo[2] = {}, Hi[2] = {};
+		std::vector<GrassCell> Cells;
+		std::vector<GrassTuft> Tufts;
+	};
+	struct GrassTriangle { float P[9]; };
+	uint64_t Grass_Draw_Key(uint32_t start_index, uint32_t index_count) const;
+	void Grass_Record_Draw(UINT first_vertex, UINT num_vertices, UINT min_index, UINT start_index, UINT index_count);
+	void Grass_Add_Cover(const GrassDraw &draw);
+	void Grass_Plant(GrassPatch &patch, const GrassDraw &draw, const std::vector<const GrassDraw *> &later);
+	void Grass_Store(GrassPatch &patch, std::vector<GrassTuft> &tufts, uint32_t random);
+	void Forget_Grass(void);
+	bool Create_Grass_Resources(void);
+	void Destroy_Plants(void);
+	WGPURenderPipeline Get_Plant_Pipeline(bool leaves);
+	void Draw_Grass(void);
+
+	// wg_trees.cpp
+	struct TreeMesh				// the fuller crown made from one draw's cards (a trunk: only its box)
+	{
+		WGPUBuffer Buffer = nullptr;
+		uint32_t IndexOffset = 0, IndexCount = 0;
+		float Lo[3] = {}, Hi[3] = {};
+		float Color[3] = { 1.0f, 1.0f, 1.0f };		// average vertex colour
+		float Branch = 0.0f;		// movement of the branch tips (m)
+		float Cover[8] = {};		// per mip of the picture (Tree_Coverage)
+		const Texture *CoverOf = nullptr;
+		UINT CoverSize = 0;
+		bool Built = false;
+	};
+	struct TreeSite { float X = 0.0f, Y = 0.0f, Foot = 1e30f, Sway = 0.0f; bool Leaves = false; };	// one standing tree
+	class TreeSway				// leans a trunk's draw with the wind while it lives
+	{
+	public:
+		TreeSway(Device &device, size_t vertex_begin, UINT num_vertices);
+		~TreeSway();
+	private:
+		Device &Dev;
+		D3DMATRIX World;
+		bool Leans = false;
+	};
+	static int Tree_Kind(const std::string &name);
+	static void Tree_Coverage(Texture &texture, uint32_t ref, float cover[8]);
+	void Tree_Lean(const TreeSite &site, float lean[2]);
+	TreeSite &Tree_Find_Site(const D3DMATRIX &world, const float lo[3], const float hi[3]);
+	void Tree_Build(TreeMesh &mesh, const uint8_t *vertices, uint32_t stride, uint32_t uv_offset, uint32_t count,
+		const uint8_t *indices, bool wide, uint32_t index_count, uint32_t min_index, int kind);
+	bool Draw_Leaves(size_t vertex_begin, UINT num_vertices, UINT min_index, UINT start_index, UINT index_count);
+	void Forget_Trees(void);
+
 	// wg_particles.cpp
 	bool Create_Particle_Resources(void);
 	void Destroy_Particle_Targets(void);
@@ -442,6 +522,7 @@ private:
 	void Shade(GpuImage &target, WGPUBindGroup group, WGPURenderPipeline first, WGPURenderPipeline second);
 
 	// wg_draw.cpp
+	static const size_t CONSTANTS_SIZE = 1232;		// what a bind group of constants spans
 	bool Create_Draw_Resources(void);
 	void Destroy_Draw_Resources(void);
 	WGPURenderPipeline Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, unsigned samples, WGPUColorWriteMask mask, bool depth, bool write_z, bool write_stencil, bool marks = false);
@@ -568,6 +649,30 @@ private:
 	WGPUBindGroup CloudGroup = nullptr;
 	WGPUShaderModule GroundModules[2] = {};
 	std::unordered_map<uint64_t, WGPURenderPipeline> GroundPipelines;
+
+	// Grass and trees (wg_grass.cpp, wg_trees.cpp)
+	std::vector<GrassDraw> GrassDraws;
+	std::unordered_map<uint64_t, GrassPatch> GrassPatches;
+	std::unordered_set<uint64_t> GrassSeen;			// cover draws already added
+	std::unordered_map<uint64_t, uint32_t> GrassPlaces;	// how many places each cover geometry was seen at
+	std::vector<GrassTriangle> GrassCover;
+	std::unordered_map<int64_t, std::vector<uint32_t>> GrassCoverCells;
+	size_t GrassTufts = 0;
+	D3DVIEWPORT9 GrassViewport = {};
+	DWORD GrassFogColor = 0;
+	float GrassFog[4] = {};
+	WGPUBuffer GrassIndices = nullptr;
+	uint32_t GrassFirstIndex[3] = {}, GrassIndexCount[3] = {};
+	WGPUSampler GrassSampler = nullptr;
+	WGPUBindGroupLayout GrassGroundLayout = nullptr;
+	WGPUPipelineLayout GrassLayout = nullptr;
+	std::unordered_map<uint32_t, WGPUBindGroup> GrassGrounds;		// by GpuImage::Id
+	std::unordered_map<uint64_t, WGPURenderPipeline> PlantPipelines;
+	WGPUShaderModule PlantModules[2] = {};
+	std::unordered_map<uint64_t, TreeMesh> TreeMeshes;
+	std::unordered_map<uint64_t, TreeSite> TreeSites;
+	float TreeTime = 0.0f;
+	uint64_t TreeTimeFrame = 0;
 
 	// Shadows and occlusion (wg_shadows.cpp)
 	D3DMATRIX WorldView = {}, WorldProjection = {};

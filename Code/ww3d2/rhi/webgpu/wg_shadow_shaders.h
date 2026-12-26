@@ -132,6 +132,10 @@ fn normal_at(p : vec2i, centre : vec3f, sample : i32) -> vec3f {
 	let unit = select(-normalize(centre), n / max(l, 1e-20), l > 1e-12);
 	return select(unit, -unit, dot(unit, centre) > 0.0);
 }
+
+// Blades of grass and leaves (wg_plant_shaders.h) are too fine to have a direction of their own.
+fn is_grass(kind : f32) -> bool { return kind > 0.1 && kind < 0.4; }
+fn is_leaf(kind : f32) -> bool { return kind > 0.7 && kind < 0.8; }
 )wgsl"
 
 static const char ShadingHeader[] = SHADING_HEADER;		// for wg_weather.cpp
@@ -144,7 +148,7 @@ const COUNT = 16;
 
 @fragment fn fragment_main(@builtin(position) position : vec4f) -> @location(0) vec4f {
 	let p = min(vec2i(position.xy) * 2, vec2i(s.size.xy) - 1);
-	if (textureLoad(marks_image, p, 0).b == 0.0) {
+	if (textureLoad(marks_image, p, 0).b < 0.4) {		// sky, grass
 		return vec4f(1.0, 60000.0, 0.0, 1.0);
 	}
 	let centre = camera_at(p, 0);
@@ -203,7 +207,8 @@ static const char OcclusionBlurXShader[] = OCCLUSION_BLUR("vec2i(1, 0)");
 static const char OcclusionBlurYShader[] = OCCLUSION_BLUR("vec2i(0, 1)");
 
 // What is left of the picture's light, multiplied onto it. Marks (wg_shaders.h): r = the part of the colour the sun
-// gave, g = how much the occlusion counts, b = kind of surface: 0 left alone, 0.5 prelit, 1 lit at run time.
+// gave, g = how much the occlusion counts, b = kind of surface: 0 left alone, 0.5 prelit, 1 lit at run time,
+// 0.25 grass, 0.75 leaves.
 // The prelit level has the shadows of the level itself in its colours already. There only other things cast, and only
 // where the level doesn't shade the place anyway.
 static const char ApplyShader[] = SHADING_HEADER R"wgsl(
@@ -290,15 +295,18 @@ fn remaining(p : vec2i, sample : i32) -> vec4f {
 	}
 	let at = camera_at(p, sample);
 	var light = 1.0;
-	if (s.size.w > 0.0 && marks.g > 0.0) {
+	let plant = is_grass(marks.b) || is_leaf(marks.b);
+	if (s.size.w > 0.0 && marks.g > 0.0 && !plant) {
 		light = 1.0 - s.size.w * marks.g * (1.0 - occlusion(p, at.z));
 	}
 	if (s.sun.w > 0.0 && marks.r > 0.0) {
 		let n = normal_at(p, at, sample);
 		let flip = vec3f(1.0, 1.0, s.projection.z);
 		let world = (s.camera_to_world * vec4f(at * flip, 1.0)).xyz;
-		let normal = (s.camera_to_world * vec4f(n * flip, 0.0)).xyz;
-		light *= 1.0 - marks.r * sun_shadow(world, normal, at.z, marks.b > 0.75);
+		var normal = (s.camera_to_world * vec4f(n * flip, 0.0)).xyz;
+		if (is_grass(marks.b)) { normal = vec3f(0.0, 0.0, 1.0); }		// like the ground below
+		if (is_leaf(marks.b)) { normal = s.sun.xyz; }
+		light *= 1.0 - marks.r * sun_shadow(world, normal, at.z, marks.b > 0.7);
 	}
 	return vec4f(vec3f(light), 1.0);
 }

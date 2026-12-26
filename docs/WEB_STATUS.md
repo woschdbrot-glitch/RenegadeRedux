@@ -80,7 +80,19 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
     - Regen nur erzwungen geprüft (`OPENW3D_CAPTURE_RAIN=1`), nicht an einer Stelle, an der das Spiel ihn selbst auslöst. Nicht
       geprüft: Bewegung, Innenräume bei Regen, schwächere Grafikkarten. Pfützen liegen auch auf Gras; nach einem Kamerasprung wird
       der Boden in der Ferne erst nach und nach nass (die Dachkarte füllt sich über rund 75 Bilder).
-  - Noch offen in Punkt 5: Gras und Bäume, beleuchteter Rauch.
+  - **Gras und Bäume** gebaut und geprüft (Bestätigung des Inhabers steht aus). Schalter "Grass" (Vorgabe **an**, wie bei Windows; wirkt
+    nach Neuladen; in der ini `Grass`), Aufbau siehe Köpfe von `rhi/webgpu/wg_grass.cpp`, `wg_trees.cpp`, `wg_plant_shaders.h`:
+    Halme auf Grastexturen, dichtere Baumkronen, beides im Wind, Schatten der vollen Krone. Regeln wie im Vulkan-Teil.
+    - Geprüft in Chromium neben Windows (`--grass on`): Tutorial, M01, M02 (Nadelbäume), M03 (Palmen), M06, M07, M08: gleicht nach
+      Augenschein; M04, M09, M10, M11 nur auf Fehler (dort kam in den Blicken kein Gras oder Baum vor). Alle Effekte zusammen und mit
+      Regen (Chromium), Tutorial in Firefox: keine WebGPU-Fehler. Menü geprüft (Chromium). Schalter aus: M01 gegen Windows wie zuvor
+      0,3 %. Windows-Bau und 7 Tests in Ordnung. Bepflanzen einer Fläche dauert höchstens 1 ms.
+    - Bildrate (Firefox, 2560x1348, RTX 5080, Wiese in M01, je ein Lauf): ohne 708, mit 659 Bilder/s (+0,1 ms); alle Effekte 406 zu 381.
+    - Fehlt gegenüber Windows: Tiberium-Kristalle samt rissigem Boden und Dunst, von Fahrzeugen flachgedrücktes Gras.
+    - Nicht geprüft: Bewegung im Wind (nur Standbilder), schwächere Grafikkarten. Das Gras in M03 lag in keinem Vergleichsbild.
+  - **Gefunden, nicht behoben:** Mission 5 (`M05.mix`) stürzt im Browser beim Start ab ("memory access out of bounds"), auch mit
+    ausgeschaltetem Gras; andere Stelle als bei C&C_Islands. Ursache ungeklärt.
+  - Noch offen in Punkt 5: beleuchteter Rauch.
 - Vorgemerkt auf seinen Wunsch: die Schatten in einem späteren Schritt noch einmal verschönern (was genau, dann mit ihm klären).
 - Offen: Rest von Punkt 5 sowie Punkte 6 und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
 

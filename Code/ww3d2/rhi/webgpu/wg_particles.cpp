@@ -95,6 +95,8 @@ void Device::SetTextureName(RhiBaseTexture *texture, const char *name)
 	}
 	auto has = [&lower](const char *word) { return lower.find(word) != std::string::npos; };
 	Texture &named = *static_cast<Texture *>(texture);
+	named.Name = lower;
+	named.Tree = Tree_Kind(lower);
 	named.Water = (has("water") || has("wtr") || has("ocean")) && !has("fall") && !has("tib");	// (tiberium pools stay as they are)
 	named.WaterMirror = named.Water && has("bump");
 	named.Sky = lower.compare(0, 10, "cloudlayer") == 0 ? 1 : lower.compare(0, 4, "sun.") == 0 ? 2 : 0;

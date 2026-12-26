@@ -52,8 +52,9 @@ bool Device::Ensure_Scene_Targets(void)
 	const bool soft = Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES);
 	const bool water = Rhi_Get_Enhancement(RhiEnhancement::WATER);
 	const bool weather = Rhi_Get_Enhancement(RhiEnhancement::WEATHER);
+	const bool plants = Rhi_Get_Enhancement(RhiEnhancement::GRASS);
 	const bool behind = water || weather;		// they look at the picture drawn so far
-	if (samples == 1 && !hdr && !marks && !soft && !behind) {
+	if (samples == 1 && !hdr && !marks && !soft && !behind && !plants) {
 		Destroy_Scene_Targets();
 		return false;
 	}
@@ -153,6 +154,7 @@ void Device::SetRenderPhase(RhiRenderPhase phase)
 	Phase = phase;
 	WorldCameraKnown = OpaqueDone = DepthCopyReady = WaterReady = CloudsDrawn = false;
 	Drop_Waiting_Water();
+	GrassDraws.clear();
 	if (phase == RhiRenderPhase::WORLD) {
 		if (RenderTarget != BackBuffer || !Ensure_Scene_Targets()) {
 			return;

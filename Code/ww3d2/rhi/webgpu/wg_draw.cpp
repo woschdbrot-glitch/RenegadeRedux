@@ -409,6 +409,7 @@ void Device::Destroy_Draw_Resources(void)
 	Destroy_Particle_Resources();
 	Destroy_Water_Resources();
 	Destroy_Weather();
+	Destroy_Plants();
 	for (auto &item : Pipelines) wgpuRenderPipelineRelease(item.second);
 	for (auto &item : TextureGroups) wgpuBindGroupRelease(item.second);
 	for (auto &item : Samplers) wgpuSamplerRelease(item.second);
@@ -827,6 +828,13 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		return D3DERR_INVALIDCALL;
 	}
 
+	// Leaves are drawn fuller, a trunk sways while it is drawn.
+	if (type == D3DPT_TRIANGLELIST && Textures[0] != nullptr && Textures[0]->GetType() == D3DRTYPE_TEXTURE && static_cast<Texture *>(Textures[0])->Tree > 0 &&
+		Draw_Leaves(vertex_begin, num_vertices, min_index, start_index, index_count)) {
+		return D3D_OK;
+	}
+	const TreeSway sway(*this, vertex_begin, num_vertices);
+
 	Note_Water_Surface(vertex_begin, num_vertices);
 	const bool water = Is_Water();
 	if (water) {
@@ -911,6 +919,9 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		first_index = index_offset / index_size;
 	}
 
+	if (type == D3DPT_TRIANGLELIST && vertex_begin % StreamStride == 0) {
+		Grass_Record_Draw(UINT(vertex_begin / StreamStride), num_vertices, min_index, start_index, index_count);
+	}
 	const bool marks = Marks(*target);
 	if (marks) {
 		ShadowCaster caster;

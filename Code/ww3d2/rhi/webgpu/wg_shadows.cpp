@@ -152,6 +152,8 @@ void Device::LevelChanged(void)
 	Forget_Kept_Casters();
 	CasterBounds.clear();
 	WaterBoxes.clear();
+	Forget_Grass();
+	Forget_Trees();
 }
 
 void Device::Forget_Kept_Casters(void)
@@ -773,6 +775,9 @@ void Device::Shade(GpuImage &target, WGPUBindGroup group, WGPURenderPipeline fir
 
 void Device::OpaqueWorldDone(void)
 {
+	if (WorldCameraKnown && !OpaqueDone && TraceMode != RhiTraceMode::SHADOW_ONLY && World_Redirect()) {
+		Draw_Grass();
+	}
 	Shade_World();
 	if (OpaqueDone) {
 		Draw_Waiting_Water();

@@ -270,11 +270,12 @@ fn ground(p : vec2i, sample : i32) -> vec4f {
 	if (marks.b == 0.0 || clear <= 0.01) {
 		return NOTHING;
 	}
-	let moving = marks.b > 0.75;
+	let moving = marks.b > 0.7;
 	let at = camera_at(p, sample);
 	let flip = vec3f(1.0, 1.0, s.projection.z);
 	let world = (s.camera_to_world * vec4f(at * flip, 1.0)).xyz;
-	let normal = (s.camera_to_world * vec4f(normal_at(p, at, sample) * flip, 0.0)).xyz;
+	var normal = (s.camera_to_world * vec4f(normal_at(p, at, sample) * flip, 0.0)).xyz;
+	if (is_grass(marks.b) || is_leaf(marks.b)) { normal = vec3f(0.0, 0.0, 1.0); }
 	let to_surface = world - s.camera_to_world[3].xyz;
 	let distance = length(to_surface);
 	let view_dir = to_surface / max(distance, 1e-4);
