@@ -122,7 +122,7 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   (Vorgabe an, ohne Paket wirkungslos, wirkt nach Neuladen). Gelesen wird stückweise nach Bedarf (`addFileReadInPieces`).
   - Große komprimierte Texturen gehen sofort zur Grafikkarte, die Kopie im Speicher der Engine wird frei (`Texture::Drop_Cpu_Copy`),
     auch ohne HD-Paket. Speicher der Engine mit HD und allen Effekten: 107 bis 223 MB je Mission.
-  - Auf dem Entwicklungsrechner erzeugt nach `E:\Projekte\WebRenegade\hdgen\game\Data\HD` (1239 Texturen, 632 MB, keine 15 Minuten auf
+  - Auf dem Entwicklungsrechner erzeugt nach `E:\Projekte\WebRenegade\hdgen\game\Data\HD` (1239 Texturen, 632 MB, knapp 4 Minuten auf
     einer RTX 5080). Nicht einchecken, nicht hochladen.
   - Geprüft: M01 mit HD gegen Windows mit HD 0,4 bis 0,5 % der Pixel über 8/255 (Chromium); Firefox M01; alle Missionen mit HD und allen
     Effekten (Chromium), keine Fehler; Hinzufügen, falscher Ordner, Entfernen in beiden Browsern; ohne HD unverändert. Bildrate Firefox
