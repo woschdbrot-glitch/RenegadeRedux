@@ -43,6 +43,13 @@
 //
 // ****************************************************************************
 
+// The web build has no threads (they would need special headers from the web server, and -pthread).
+// Execute() then runs Thread_Function() right away and returns when it is done, so a thread function
+// that waits for work in a loop can't be used; see the texture loader for that case.
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+#define OPENW3D_NO_THREADS 1
+#endif
+
 class ThreadClass
 {
 public:

@@ -92,7 +92,14 @@ void ThreadClass::Execute()
 {
 	WWASSERT(!mHandle);	// Only one thread at a time!
 
-#if defined(OPENW3D_WIN32)
+#if defined(OPENW3D_NO_THREADS)
+	mRunning = true;
+	mThreadID = Get_Current_Thread_ID();
+	Thread_Function();
+	mThreadID = 0;
+	mRunning = false;
+	return;
+#elif defined(OPENW3D_WIN32)
 	DWORD threadId;
 	mHandle = CreateThread(nullptr, 0, Internal_Thread_Function, this, CREATE_SUSPENDED, &threadId);
 	mThreadID = threadId;

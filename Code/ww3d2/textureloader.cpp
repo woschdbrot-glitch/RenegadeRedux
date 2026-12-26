@@ -250,6 +250,9 @@ static std::chrono::steady_clock::time_point	_LevelContinue;
 
 static int Get_Texture_Thread_Count()
 {
+#ifdef OPENW3D_NO_THREADS
+	return 0;	// Update() does the work, see Load_Without_Threads
+#endif
 	if (const char *env = getenv("OPENW3D_TEXTURE_THREADS")) {
 		const int n = atoi(env);
 		if (n >= 1) {
@@ -897,6 +900,25 @@ void TextureLoader::Flush_Pending_Load_Tasks(void)
 	}                                                  \
 
 
+#ifdef OPENW3D_NO_THREADS
+static void Timed_Load(TextureLoadTaskClass *task);
+
+// The loader thread's work, a few milliseconds of it per call so that frames keep coming.
+static void Load_Without_Threads()
+{
+	const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(4);
+	do {
+		TextureLoadTaskClass *task = _BackgroundQueue.Pop_Front();
+		if (!task) {
+			break;
+		}
+		Timed_Load(task);
+		_ForegroundQueue.Push_Back(task);
+	} while (std::chrono::steady_clock::now() < end);
+}
+#endif
+
+
 void TextureLoader::Update(void (*network_callback)(void))
 {
 	WWASSERT_PRINT(Is_DX8_Thread(), "TextureLoader::Update must be called from the main thread!");
@@ -904,6 +926,10 @@ void TextureLoader::Update(void (*network_callback)(void))
 	if (TextureLoadSuspended) {
 		return;
 	}
+
+#ifdef OPENW3D_NO_THREADS
+	Load_Without_Threads();
+#endif
 
 	// grab foreground lock to prevent any other thread from
 	// modifying texture tasks.
