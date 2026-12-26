@@ -15,10 +15,55 @@ fehlerfrei, startet im Browser und läuft bis exakt zum ersten Dateizugriff
 Chrome/Edge bestätigt (gleiches "Invalid working folder"-Popup wie beim
 nativen Build ohne Spieldaten).
 
-**M2 (Dateien) – technisch erfüllt am 2026-12-26, Abnahme steht aus.** Ziel:
+**M2 (Dateien) – abgenommen am 2026-12-26.** Ziel:
 Ordnerauswahl im Browser, Kopie in OPFS, Zugriff aus einem Worker; Abnahme ist,
 dass die Engine die MIX-Archive des Inhabers liest und ein Level ohne Bild
 lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
+
+**M3 (Erstes Bild) – gebaut und geprüft am 2026-12-26, Abnahme durch den Inhaber steht
+aus.** Ziel: WebGPU-Backend mit Fixed-Function-Shader; Abnahme: Hauptmenü sichtbar und
+bedienbar.
+
+### M3: Fortschritt (2026-12-26)
+
+**Ergebnis:** Das Hauptmenü ist in Firefox 162 und Chromium sichtbar und mit Maus und
+Tastatur bedienbar, 165 Bilder pro Sekunde, keine WebGPU-Fehler. Darüber hinaus zeigen auch
+die Level schon ein Bild (M01, M13 mit Zwischensequenz, Tutorial).
+
+- **Backend** `Code/ww3d2/rhi/webgpu/` (`wg_*.cpp`): ein WGSL-Shader für die feste
+  D3D9-Pipeline (`wg_shaders.h`), Aufbau siehe Kommentare in `wg_device.h`. Formate und
+  Gerätefähigkeiten teilt es sich mit Vulkan (`rhi/rhi_format.*`, `rhi/rhi_reference*`).
+  Das Null-Backend gibt es weiter mit `-DW3D_WEB_NULL_RHI=ON`.
+- **Eingabe:** `Code/Commando/sdlevents.cpp` (was unter Windows `Main_Window_Proc` macht),
+  `Code/wwlib/sdlkeys.cpp` (Tastencodes), `Code/Combat/directinput_sdl3.cpp` (neu
+  geschrieben). SDL-Tastencodes enthalten die Umschalttaste nicht; Text kommt deshalb aus
+  `SDL_EVENT_TEXT_INPUT`, eingeschaltet nur solange ein Textfeld den Fokus hat.
+- **Schrift:** FreeType (Emscripten-Port) mit denselben Maßen wie Windows. Die Seite kopiert
+  dafür die zwei Schriftdateien aus dem Hauptordner des Spiels und `Data/stylemgr.ini`.
+- **Seite:** `shell.html` holt die Grafikkarte vor `main()`; die Auflösung ist die Größe der
+  Zeichenfläche beim Start, danach wird das Bild mit festem Seitenverhältnis skaliert.
+  F5, F11 und F12 bleiben beim Browser.
+
+**Vergleich mit der Windows-Version** (2560x1440, Hauptmenü). Zwei erklärte Unterschiede:
+1. Farben: `--capture-menu-shot` speichert das Bild vor der Gammakurve, der Browser zeigt es
+   danach. Mit Gamma 0,9 / Kontrast 1,3 umgerechnet stimmen die Stichproben (8→7, 40→42,
+   159→195).
+2. Schriftgröße: Windows nimmt die DPI-Einstellung des PCs (hier 110), der Browser immer 96
+   wie im Original.
+
+Windows-Menübilder ohne Startvideo: `OPENW3D_CAPTURE_MOVIE=1
+OPENW3D_CAPTURE_TOUR="shot=menu*300" renegade.exe --capture-mission M01.mix
+--capture-menu-shot --capture-out <Ordner>`.
+
+**Bekannte Lücken nach M3:**
+- Level sind nur angeschaut, nicht mit Windows verglichen, und noch nicht spielbar geprüft
+  (Maus-Sperre ist M4). Kein Ton (M5), keine Videos.
+- "Multiplayer Practice" tut nichts (keine Skirmish-Karte kopiert), "Multiplay Internet/LAN"
+  haben keine Funktion (M7); LAN versucht vergeblich, Rundrufe zu senden.
+- "Enhancements" zeigt auch Schalter der Windows-Version (Raytracing, DLSS, ...), die im
+  Browser nichts bewirken.
+- Einstellungen überleben ein Neuladen der Seite nicht (nicht geprüft, Speicher ist flüchtig).
+- Playwright-Firefox gibt WebGPU nur mit sichtbarem Fenster frei.
 
 ### M2: Fortschritt (2026-12-25)
 
@@ -117,7 +162,7 @@ unverändert über den echten Code):
    - Der Modus "WOL" ist als leerer, nie aktiver Modus angemeldet, weil das
      Spiel ihn an vielen Stellen ungeprüft abfragt.
 
-**M2 ist damit technisch erfüllt, die Abnahme durch den Inhaber steht aus.**
+**M2 ist damit erfüllt und vom Inhaber abgenommen (2026-12-26).**
 
 **Bekannte Lücken:**
 
@@ -125,9 +170,8 @@ unverändert über den echten Code):
   Hauptthread. Vorschlag: erst angehen, wenn die 2 Sekunden Ladepause stören.
 - Übungsspiele (Skirmish) stürzen beim Start ab: `cGameDataSkirmish::
   Save_To_Server_Config` findet seine Konfigurationsdatei nicht.
-- Die Seite kopiert nur `M01.mix`; andere Missionen brauchen ihre Datei in
-  `NEEDED_FILES` (`shell.html`).
-- Ob Skripte und Texturen im Level richtig arbeiten, ist ohne Bild nicht geprüft.
+- Die Seite kopiert nur Tutorial, `M13.mix` und `M01.mix`; andere Missionen brauchen ihre
+  Datei in `DATA_FILES` (`shell.html`).
 
 **Fehlersuche mit Zeilennummern:** `cmake --build build/web --config
 RelWithDebInfo --target renegade` (Umgebung wie in `build_web.bat`), dann die
@@ -367,26 +411,15 @@ Ergebnis liegt danach unter
 
 ### So prüft der Inhaber den Browser-Lauf selbst
 
-1. Eine Kommandozeile öffnen (PowerShell oder `cmd.exe`) und ausführen:
+1. PowerShell öffnen und ausführen:
    ```
    cd E:\Projekte\WebRenegade\engine\build\web\Release
    python -m http.server 8842
    ```
-   (dort liegt bereits eine einfache `index.html`, die nur `renegade.js` lädt –
-   sie dient ausschließlich diesem Test, nicht dem fertigen Spiel.)
-2. Im Chrome oder Edge `http://localhost:8842/` öffnen.
-3. F12 drücken (Entwicklerwerkzeuge), Reiter "Konsole" ansehen.
-4. **Erwartet für M1:** kein sichtbares Bild (das Null-Grafik-Backend
-   zeichnet absichtlich noch nichts), aber auch keine roten Fehlermeldungen in
-   der Konsole. Die Seite darf "hängen bleiben" bzw. nichts weiter tun – das
-   Programm lief zuletzt (automatisiert geprüft) bis zu einer Stelle, an der es
-   auf eine Spieldatei zugreifen würde, die es im Browser noch nicht gibt (das
-   kommt erst mit M2).
-5. Mit `Strg+C` in der Kommandozeile den Server wieder beenden.
-
-Falls doch eine rote Fehlermeldung erscheint: den genauen Text merken/kopieren
-und der nächsten Sitzung geben – das wäre der erste echte Browser-Fund, der in
-der automatisierten Prüfung (Playwright/Chromium) nicht auftauchte.
+2. In Firefox `http://localhost:8842/renegade.html` öffnen, `Strg+F5` drücken.
+3. "Ordner auswählen" und den Hauptordner des Spiels wählen (nicht den Ordner `Data`).
+4. **Erwartet:** Das Hauptmenü erscheint und lässt sich mit der Maus bedienen.
+5. Mit `Strg+C` in der PowerShell den Server wieder beenden.
 
 ## Spieldaten für den Test
 
