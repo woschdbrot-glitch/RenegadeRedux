@@ -41,6 +41,7 @@
 in den privaten Browser-Speicher (OPFS) kopiert, danach versucht die Engine ein
 Level zu laden (noch ohne Bild).</p>
 <button id="picker" style="display:none">Ordner auswählen&hellip;</button>
+<input id="folderInput" type="file" webkitdirectory style="display:none">
 <pre id="status">Lädt&hellip;</pre>
 
 <script>
@@ -115,8 +116,34 @@ async function copyFileToOpfs(sourceFileHandle, opfsDataDir, name) {
 	await sourceFile.stream().pipeTo(writable);
 }
 
+// Firefox and Safari have no showDirectoryPicker, only a folder upload field (nothing is uploaded,
+// the page just gets to read the files). It returns every file below the folder in one flat list;
+// this offers the ones of the Data folder the same way a directory handle would.
+function pickFolderWithInput() {
+	const input = document.getElementById("folderInput");
+	return new Promise((resolve, reject) => {
+		input.oncancel = () => reject(new Error("Kein Ordner ausgewählt."));
+		input.onchange = () => {
+			const files = Array.from(input.files);
+			const isInData = (file) => /(^|\/)data\/[^/]*$/i.test(file.webkitRelativePath);
+			const depth = (file) => file.webkitRelativePath.split("/").length;
+			// The game's own Data folder is the topmost one; without any, take the picked folder itself.
+			const inData = files.filter(isInData);
+			const candidates = inData.length > 0 ? inData : files;
+			const top = candidates.reduce((least, file) => Math.min(least, depth(file)), Infinity);
+			const entries = candidates.filter((file) => depth(file) === top)
+				.map((file) => [file.name, { getFile: async () => file }]);
+			input.value = "";
+			resolve({ entries: async function* () { yield* entries; } });
+		};
+		input.click();
+	});
+}
+
 async function pickFolderAndCopyToOpfs() {
-	const sourceDir = await window.showDirectoryPicker({ id: "renegade-data", mode: "read" });
+	const sourceDir = window.showDirectoryPicker
+		? await window.showDirectoryPicker({ id: "renegade-data", mode: "read" })
+		: await pickFolderWithInput();
 	const sourceDataDir = (await findEntryCaseInsensitive(sourceDir, "Data")) || sourceDir;
 	const opfsDataDir = await getOpfsDataDir(true);
 	for (const name of NEEDED_FILES) {
@@ -154,9 +181,11 @@ async function startEngine() {
 }
 
 async function main() {
-	if (!window.showDirectoryPicker) {
-		logError("Dieser Browser unterstützt die Ordnerauswahl (File System Access API) nicht.");
-		logError("Bitte aktuelles Chrome oder Edge verwenden (siehe CLAUDE.md, Zielbrowser).");
+	try {
+		await navigator.storage.getDirectory();
+	} catch (e) {
+		logError("Der private Browser-Speicher (OPFS) ist hier nicht verfügbar: " + e.message);
+		logError("Bitte ein normales statt eines privaten Fensters verwenden, und die Seite über localhost oder HTTPS öffnen.");
 		return;
 	}
 

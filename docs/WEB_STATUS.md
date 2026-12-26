@@ -75,6 +75,15 @@ unverändert über den echten Code):
    laufend `MenuDialogClass::Render`, `MenuBackDropClass::Render`, ...). Zu
    sehen ist nichts, das Bild kommt mit M3.
 
+6. **Firefox (2026-12-26):** Der Inhaber benutzt Firefox. Dort gibt es
+   `showDirectoryPicker` nicht; `shell.html` nimmt dann ein Ordner-Feld
+   (`<input webkitdirectory>`). Mit Firefox 162 (Playwright) und dem echten
+   Steam-Ordner geprüft: Auswahl, Kopie nach OPFS, Neustart ohne Auswahl, die
+   Engine läuft in ihrer Hauptschleife. Private Fenster haben evtl. kein OPFS,
+   die Seite meldet das. Neue Web-Funktionen immer auch in Firefox testen.
+   Achtung: Emscripten verkleinert die fertige `renegade.html`; Tests, die
+   Text darin ersetzen, müssen die verkleinerte Fassung treffen.
+
 **Nächste Schritte für M2:**
 
 - Die Hauptschleife gibt den Browser nie frei: Sobald das Menü läuft, reagiert
