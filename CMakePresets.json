@@ -126,6 +126,7 @@
             "configurePreset": "web",
             "displayName": "Build Web (Emscripten)",
             "description": "Build the WebAssembly client",
+            "targets": ["renegade"],
             "configuration": "Release"
         }
     ],
