@@ -323,7 +323,7 @@ DlgConfigPerformanceTabClass::Load_Values (void)
 		int texture_red		= registry.Get_Int (VALUE_NAME_TEXTURE_RES, 0);
 		int particle_detail	= registry.Get_Int (VALUE_NAME_PARTICLE_DETAIL, 1);
 		int prelit_mode		= registry.Get_Int (VALUE_NAME_PRELIT_MODE, WW3D::PRELIT_MODE_LIGHTMAP_MULTI_TEXTURE);
-		int texture_filter	= registry.Get_Int (VALUE_NAME_TEXTURE_FILTER, 0);
+		int texture_filter	= registry.Get_Int (VALUE_NAME_TEXTURE_FILTER, WW3D::Get_Texture_Filter ());
 
 		//
 		//	Get the surface effect mode

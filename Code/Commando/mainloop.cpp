@@ -79,6 +79,7 @@
 #include "directinput.h"
 
 #ifdef __EMSCRIPTEN__
+#include "web/canvassize.h"
 #include <emscripten.h>
 #endif
 
@@ -268,6 +269,7 @@ void _Game_Main_Loop_Loop(void)
 */
 static void Browser_Frame(void)
 {
+	Follow_Canvas_Size();
 	if (RunMainLoop) {
 		_Game_Main_Loop_Loop();
 		return;

@@ -64,6 +64,7 @@ struct GpuImage
 	unsigned Width = 0;
 	unsigned Height = 0;
 	unsigned Levels = 0;
+	unsigned Samples = 1;
 	uint32_t Id = 0;		// never reused (key of cached bind groups)
 	uint64_t UsedIn = 0;	// submission whose recorded commands use it
 };
@@ -282,8 +283,10 @@ public:
 	HRESULT CreateTextureFromFile(const char *, UINT, RhiTexture **texture) override { *texture = nullptr; return E_NOTIMPL; }
 	HRESULT FilterTexture(RhiBaseTexture *texture, UINT src_level, DWORD filter) override;
 
+	void SetRenderPhase(RhiRenderPhase phase) override;
+
 	// For the resources (wg_resources.cpp)
-	bool Create_Image(GpuImage &image, WGPUTextureFormat format, unsigned width, unsigned height, unsigned levels, WGPUTextureUsage usage);
+	bool Create_Image(GpuImage &image, WGPUTextureFormat format, unsigned width, unsigned height, unsigned levels, WGPUTextureUsage usage, unsigned samples = 1);
 	void Destroy_Image(GpuImage &image);			// once the recorded commands are done with it
 	WGPUBuffer Create_Buffer(size_t size, WGPUBufferUsage usage);
 	void Destroy_Buffer(WGPUBuffer buffer);			// likewise
@@ -298,22 +301,29 @@ private:
 	// wg_device.cpp
 	void Set_Default_State(void);
 	bool Create_Default_Targets(void);
-	GpuImage *Color_Target(void) { return RenderTarget != nullptr ? RenderTarget->Get_Gpu_Image() : nullptr; }
+	GpuImage *Color_Target(void);
 	GpuImage *Depth_Target(void);
 	bool Begin_Rendering(void);
 	void End_Rendering(void);
 	void Flush(void);
 	void Forget_Bindings(void);
 	void Clear_Part(const D3DRECT &area, DWORD flags, D3DCOLOR color, float z, DWORD stencil);
-	void Blit(WGPUTextureView target, WGPUTextureFormat format, unsigned width, unsigned height, const RECT *area, GpuImage &source, const RECT *source_area, bool linear, bool gamma);
+	void Blit(WGPUTextureView target, WGPUTextureFormat format, unsigned width, unsigned height, const RECT *area, GpuImage &source, const RECT *source_area, bool linear, bool gamma, unsigned samples = 1);
+
+	// wg_scene.cpp
+	bool World_Redirect(void) const { return InScene && RenderTarget == BackBuffer && (DepthStencil == nullptr || DepthStencil == AutoDepth); }
+	bool Ensure_Scene_Targets(void);
+	void Destroy_Scene_Targets(void);
+	void Resolve_Scene(GpuImage &target);
 
 	// wg_draw.cpp
 	bool Create_Draw_Resources(void);
 	void Destroy_Draw_Resources(void);
-	WGPURenderPipeline Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, WGPUColorWriteMask mask, bool depth, bool write_z, bool write_stencil);
+	WGPURenderPipeline Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, unsigned samples, WGPUColorWriteMask mask, bool depth, bool write_z, bool write_stencil);
 	uint8_t *Allocate(Ring &ring, size_t size, size_t alignment, uint32_t &offset);
 	bool Fits(size_t geometry_bytes) const;
-	WGPURenderPipeline Get_Pipeline(D3DPRIMITIVETYPE type);
+	bool Alpha_To_Coverage(const GpuImage &target) const;
+	WGPURenderPipeline Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &target);
 	WGPUSampler Get_Sampler(unsigned stage);
 	WGPUBindGroup Get_Texture_Group(GpuImage &image0, GpuImage &image1, WGPUSampler sampler0, WGPUSampler sampler1);
 
@@ -384,6 +394,11 @@ private:
 	Surface *DepthStencil = nullptr;
 	GpuImage FittingDepth;		// for targets of another size than the depth buffer (WebGPU wants equal sizes)
 	D3DVIEWPORT9 Viewport = {};
+	// The 3D world is drawn into these if an effect needs it, then put into the back buffer (wg_scene.cpp).
+	RhiRenderPhase Phase = RhiRenderPhase::DEFAULT;
+	bool InScene = false;
+	GpuImage SceneColor;
+	GpuImage SceneDepth;
 	float Ramp[64][4];
 
 	// D3D9 state

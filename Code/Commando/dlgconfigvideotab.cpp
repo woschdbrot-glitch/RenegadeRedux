@@ -383,6 +383,10 @@ DlgConfigVideoTabClass::On_Init_Dialog (void)
 	ShownLock = (cUserOptions::LockMouse.Get () != 0);
 	Check_Dlg_Button (IDC_LOCK_MOUSE_CHECK, ShownLock);
 	Enable_Dlg_Item (IDC_DISPLAY_DRIVER,	false);
+	if (Rhi_Size_Follows_Window ()) {
+		Enable_Dlg_Item (IDC_DISPLAY_MODE_COMBO, false);
+		Enable_Dlg_Item (IDC_RESOLUTION, false);
+	}
 
 	SliderCtrlClass *slider;
 
@@ -672,6 +676,7 @@ DlgConfigEnhancementsTabClass::On_Init_Dialog (void)
 	Check_Dlg_Button (IDC_EMISSIVE_LIGHTS_CHECK, cUserOptions::EmissiveLights.Get () != 0);
 	Check_Dlg_Button (IDC_WATER_CHECK, cUserOptions::Water.Get () != 0);
 	Check_Dlg_Button (IDC_GRASS_CHECK, cUserOptions::Grass.Get () != 0);
+	Check_Dlg_Button (IDC_ANTIALIASING_CHECK, cUserOptions::Antialiasing.Get () != 0);
 	Check_Dlg_Button (IDC_HDR_CHECK, cUserOptions::Hdr.Get () != 0);
 	Check_Dlg_Button (IDC_LIT_DECALS_CHECK, cUserOptions::LitDecals.Get () != 0);
 	Check_Dlg_Button (IDC_MOTION_BLUR_CHECK, cUserOptions::MotionBlur.Get () != 0);
@@ -687,8 +692,46 @@ DlgConfigEnhancementsTabClass::On_Init_Dialog (void)
 	Fill_Choice_Combo ((ComboBoxCtrlClass *)Get_Dlg_Item (IDC_FOV_COMBO), FovChoices, cUserOptions::FieldOfView.Get ());
 	Fill_Choice_Combo ((ComboBoxCtrlClass *)Get_Dlg_Item (IDC_HUD_SCALE_COMBO), HudChoices, cUserOptions::HudScale.Get (), U_CHAR("%d%%"));
 	Fill_Choice_Combo ((ComboBoxCtrlClass *)Get_Dlg_Item (IDC_MAX_FPS_COMBO), FpsChoices, cUserOptions::MaxFps.Get ());
+	Disable_Unsupported_Options ();
 
 	ChildDialogClass::On_Init_Dialog ();
+}
+
+// Greys out what the renderer of this build can't do (the settings stay as they are).
+void
+DlgConfigEnhancementsTabClass::Disable_Unsupported_Options (void)
+{
+	static const struct { int Control; RhiEnhancement Enhancement; } enhancements[] = {
+		{ IDC_BUMP_MAPS_CHECK, RhiEnhancement::BUMP_MAPS },
+		{ IDC_SMOOTH_SILHOUETTES_CHECK, RhiEnhancement::SMOOTH_SILHOUETTES },
+		{ IDC_SOFT_PARTICLES_CHECK, RhiEnhancement::SOFT_PARTICLES },
+		{ IDC_FOG_QUALITY_COMBO, RhiEnhancement::VOLUMETRIC_FOG },
+		{ IDC_VOLUMETRIC_SMOKE_CHECK, RhiEnhancement::VOLUMETRIC_SMOKE },
+		{ IDC_DYNAMIC_LIGHTS_CHECK, RhiEnhancement::DYNAMIC_LIGHTS },
+		{ IDC_EMISSIVE_LIGHTS_CHECK, RhiEnhancement::EMISSIVE_LIGHTS },
+		{ IDC_WATER_CHECK, RhiEnhancement::WATER },
+		{ IDC_GRASS_CHECK, RhiEnhancement::GRASS },
+		{ IDC_HDR_CHECK, RhiEnhancement::HDR },
+		{ IDC_MOTION_BLUR_CHECK, RhiEnhancement::MOTION_BLUR },
+		{ IDC_DEPTH_OF_FIELD_CHECK, RhiEnhancement::DEPTH_OF_FIELD },
+	};
+	for (const auto &entry : enhancements) {
+		if (!Rhi_Supports_Enhancement (entry.Enhancement)) {
+			Enable_Dlg_Item (entry.Control, false);
+		}
+	}
+	if (!Rhi_Supports_Ray_Tracing ()) {
+		for (int control : { IDC_RT_SHADOWS_CHECK, IDC_RT_AO_CHECK, IDC_RT_REFLECTIONS_CHECK, IDC_RT_GI_CHECK, IDC_RT_RELIGHT_CHECK }) {
+			Enable_Dlg_Item (control, false);
+		}
+	}
+	if (!Rhi_Supports_Upscalers ()) {
+		for (int control : { IDC_UPSCALER_COMBO, IDC_RENDER_SCALE_COMBO, IDC_REFLEX_CHECK }) {
+			Enable_Dlg_Item (control, false);
+		}
+	}
+	// Only one renderer has this one; the others' upscalers do the same.
+	Get_Dlg_Item (IDC_ANTIALIASING_CHECK)->Show (Rhi_Supports_Enhancement (RhiEnhancement::ANTIALIASING));
 }
 
 void
@@ -742,7 +785,9 @@ DlgConfigEnhancementsTabClass::On_Destroy (void)
 	OptionNotes::Set_Restart_Option (cUserOptions::Grass, "Grass", Is_Dlg_Button_Checked (IDC_GRASS_CHECK) ? 1 : 0);
 	OptionNotes::Set_Restart_Option (cUserOptions::Hdr, "Hdr", Is_Dlg_Button_Checked (IDC_HDR_CHECK) ? 1 : 0);
 	OptionNotes::Set_Restart_Option (cUserOptions::LitDecals, "LitDecals", Is_Dlg_Button_Checked (IDC_LIT_DECALS_CHECK) ? 1 : 0);
-	// Motion blur and depth of field are read every frame: they apply at once.
+	cUserOptions::Antialiasing.Set (Is_Dlg_Button_Checked (IDC_ANTIALIASING_CHECK) ? 1 : 0);
+	Rhi_Set_Enhancement (RhiEnhancement::ANTIALIASING, cUserOptions::Antialiasing.Get () != 0);
+	// Antialiasing, motion blur and depth of field are read every frame: they apply at once.
 	cUserOptions::MotionBlur.Set (Is_Dlg_Button_Checked (IDC_MOTION_BLUR_CHECK) ? 1 : 0);
 	cUserOptions::DepthOfField.Set (Is_Dlg_Button_Checked (IDC_DEPTH_OF_FIELD_CHECK) ? 1 : 0);
 	Rhi_Set_Enhancement (RhiEnhancement::MOTION_BLUR, cUserOptions::MotionBlur.Get () != 0);

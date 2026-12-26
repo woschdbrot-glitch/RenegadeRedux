@@ -187,6 +187,15 @@ private:
 
 } // namespace wgrhi
 
+bool Rhi_Supports_Enhancement(RhiEnhancement which)
+{
+	return which == RhiEnhancement::ANTIALIASING;
+}
+
+bool Rhi_Supports_Ray_Tracing(void) { return false; }
+bool Rhi_Supports_Upscalers(void) { return false; }
+bool Rhi_Size_Follows_Window(void) { return true; }
+
 RhiInterface *Rhi_Create_Interface(void)
 {
 	if (wgrhi::Get_Browser_Device() == nullptr) {

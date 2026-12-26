@@ -111,6 +111,7 @@ class cUserOptions
 		static cRegistryInt EmissiveLights;
 		static cRegistryInt Water;
 		static cRegistryInt Grass;
+		static cRegistryInt Antialiasing;
 		static cRegistryInt FieldOfView;
 		static cRegistryInt HudScale;
 		static cRegistryInt MaxFps;

@@ -146,6 +146,9 @@ public:
 	void On_Init_Dialog (void) override;
 	void On_ComboBoxCtrl_Sel_Change (ComboBoxCtrlClass *combo_ctrl, int ctrl_id, int old_sel, int new_sel) override;
 	void On_Destroy (void) override;
+
+private:
+	void Disable_Unsupported_Options (void);
 };
 
 

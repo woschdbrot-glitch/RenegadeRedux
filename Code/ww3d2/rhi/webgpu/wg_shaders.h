@@ -384,8 +384,15 @@ fn alpha_test(alpha : f32) -> bool {
 	if (d.ps_flags.y != 0) {
 		color = vec4f(mix(d.fog_color.rgb, color.rgb, fog_factor(in.view_position)), color.a);
 	}
+	let alpha_step = max(fwidth(color.a), 1.0 / 255.0);
 	if (!alpha_test(color.a)) {
-		discard;
+		if (d.ps_flags.w == 0) {
+			discard;
+		}
+	}
+	if (d.ps_flags.w != 0) {		// the alpha becomes the covered part of the pixel
+		let border = (d.misc.y + select(-0.5, 0.5, d.ps_flags.x == 5)) / 255.0;
+		color.a = clamp((color.a - border) / alpha_step + 0.5, 0.0, 1.0);
 	}
 	return color;
 }

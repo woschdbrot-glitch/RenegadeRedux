@@ -419,9 +419,14 @@ bool Rhi_Get_Ray_Traced_GI(void);
 void Rhi_Set_Ray_Traced_Relight(bool on);
 bool Rhi_Get_Ray_Traced_Relight(void);
 // Vulkan rendering enhancements (Video options / command line); read when the device is created.
-enum class RhiEnhancement { BUMP_MAPS, SMOOTH_SILHOUETTES, SOFT_PARTICLES, VOLUMETRIC_FOG, DYNAMIC_LIGHTS, HDR, EMISSIVE_LIGHTS, WATER, MOTION_BLUR, DEPTH_OF_FIELD, VOLUMETRIC_SMOKE, GRASS, COUNT };
+enum class RhiEnhancement { BUMP_MAPS, SMOOTH_SILHOUETTES, SOFT_PARTICLES, VOLUMETRIC_FOG, DYNAMIC_LIGHTS, HDR, EMISSIVE_LIGHTS, WATER, MOTION_BLUR, DEPTH_OF_FIELD, VOLUMETRIC_SMOKE, GRASS, ANTIALIASING, COUNT };
 void Rhi_Set_Enhancement(RhiEnhancement which, bool on);
 bool Rhi_Get_Enhancement(RhiEnhancement which);
+// What the backend can do (implemented per backend). The options menu greys out what it can't.
+bool Rhi_Supports_Enhancement(RhiEnhancement which);
+bool Rhi_Supports_Ray_Tracing(void);
+bool Rhi_Supports_Upscalers(void);
+bool Rhi_Size_Follows_Window(void);		// the picture always has the window's size: no resolutions to choose from
 void Rhi_Set_Volumetric_Fog_Quality(int quality);		// 1 low, 2 medium, 3 high
 int Rhi_Get_Volumetric_Fog_Quality(void);
 

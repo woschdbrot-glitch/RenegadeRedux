@@ -554,6 +554,11 @@ public:
 
 } // namespace nullrhi
 
+bool Rhi_Supports_Enhancement(RhiEnhancement) { return false; }
+bool Rhi_Supports_Ray_Tracing(void) { return false; }
+bool Rhi_Supports_Upscalers(void) { return false; }
+bool Rhi_Size_Follows_Window(void) { return false; }
+
 RhiInterface *Rhi_Create_Interface(void)
 {
 	return new nullrhi::Interface();

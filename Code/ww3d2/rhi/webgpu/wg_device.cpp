@@ -169,6 +169,7 @@ Device::~Device()
 	}
 	RenderTarget = DepthStencil = nullptr;
 	Destroy_Image(FittingDepth);
+	Destroy_Scene_Targets();
 	Destroy_Draw_Resources();
 	Flush();
 	if (Canvas != nullptr) {
@@ -223,6 +224,8 @@ bool Device::Create_Default_Targets(void)
 HRESULT Device::Reset(D3DPRESENT_PARAMETERS *params)
 {
 	Flush();
+	InScene = false;
+	Phase = RhiRenderPhase::DEFAULT;
 	Params = *params;
 	Set_Default_State();
 	if (!Create_Default_Targets()) {
@@ -251,7 +254,7 @@ void Device::SetGammaRamp(UINT, DWORD, const D3DGAMMARAMP *ramp)
 /*
 ** GPU objects
 */
-bool Device::Create_Image(GpuImage &image, WGPUTextureFormat format, unsigned width, unsigned height, unsigned levels, WGPUTextureUsage usage)
+bool Device::Create_Image(GpuImage &image, WGPUTextureFormat format, unsigned width, unsigned height, unsigned levels, WGPUTextureUsage usage, unsigned samples)
 {
 	WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
 	desc.usage = usage;
@@ -259,7 +262,7 @@ bool Device::Create_Image(GpuImage &image, WGPUTextureFormat format, unsigned wi
 	desc.size = { width, height, 1 };
 	desc.format = format;
 	desc.mipLevelCount = levels;
-	desc.sampleCount = 1;
+	desc.sampleCount = samples;
 	image = GpuImage();
 	image.Texture = wgpuDeviceCreateTexture(Dev, &desc);
 	if (image.Texture == nullptr) {
@@ -269,6 +272,7 @@ bool Device::Create_Image(GpuImage &image, WGPUTextureFormat format, unsigned wi
 	image.Width = width;
 	image.Height = height;
 	image.Levels = levels;
+	image.Samples = samples;
 	image.Id = NextImageId++;
 	if (usage & WGPUTextureUsage_TextureBinding) {
 		image.View = wgpuTextureCreateView(image.Texture, nullptr);
@@ -313,8 +317,16 @@ void Device::Destroy_Buffer(WGPUBuffer buffer)
 /*
 ** Recording
 */
+GpuImage *Device::Color_Target(void)
+{
+	return World_Redirect() ? &SceneColor : RenderTarget != nullptr ? RenderTarget->Get_Gpu_Image() : nullptr;
+}
+
 GpuImage *Device::Depth_Target(void)
 {
+	if (World_Redirect()) {
+		return DepthStencil != nullptr ? &SceneDepth : nullptr;
+	}
 	GpuImage *color = Color_Target();
 	GpuImage *depth = DepthStencil != nullptr ? DepthStencil->Get_Gpu_Image() : nullptr;
 	if (depth == nullptr || color == nullptr || (depth->Width == color->Width && depth->Height == color->Height)) {

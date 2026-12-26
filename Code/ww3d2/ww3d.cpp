@@ -235,7 +235,7 @@ static int												_TextureReduction = 0;
 int														WW3D::LastFrameMemoryAllocations;
 int														WW3D::LastFrameMemoryFrees;
 
-int														WW3D::TextureFilter;
+int														WW3D::TextureFilter = TextureClass::TEXTURE_FILTER_ANISOTROPIC;	// until the settings say otherwise
 
 bool														WW3D::Lite = false;
 

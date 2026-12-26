@@ -105,6 +105,7 @@ cRegistryInt cUserOptions::DynamicLights(							APPLICATION_SUB_KEY_NAME_OPTIONS
 cRegistryInt cUserOptions::EmissiveLights(							APPLICATION_SUB_KEY_NAME_OPTIONS,	"EmissiveLights",						0);
 cRegistryInt cUserOptions::Water(									APPLICATION_SUB_KEY_NAME_OPTIONS,	"Water",								0);
 cRegistryInt cUserOptions::Grass(									APPLICATION_SUB_KEY_NAME_OPTIONS,	"Grass",								1);
+cRegistryInt cUserOptions::Antialiasing(							APPLICATION_SUB_KEY_NAME_OPTIONS,	"Antialiasing",						1);
 cRegistryInt cUserOptions::FieldOfView(							APPLICATION_SUB_KEY_NAME_OPTIONS,	"FieldOfView",							0);
 cRegistryInt cUserOptions::HudScale(								APPLICATION_SUB_KEY_NAME_OPTIONS,	"HudScale",								0);		// automatic: 100% up to 720 lines, 200% at 1440
 cRegistryInt cUserOptions::MotionBlur(								APPLICATION_SUB_KEY_NAME_OPTIONS,	"MotionBlur",							0);
@@ -167,6 +168,7 @@ cUserOptions::ParseResult cUserOptions::Parse_Command_Line(int argc, char *argv[
 		Rhi_Set_Enhancement(RhiEnhancement::EMISSIVE_LIGHTS, EmissiveLights.Get() != 0);
 		Rhi_Set_Enhancement(RhiEnhancement::WATER, Water.Get() != 0);
 		Rhi_Set_Enhancement(RhiEnhancement::GRASS, Grass.Get() != 0);
+		Rhi_Set_Enhancement(RhiEnhancement::ANTIALIASING, Antialiasing.Get() != 0);
 		Rhi_Set_Enhancement(RhiEnhancement::MOTION_BLUR, MotionBlur.Get() != 0);
 		Rhi_Set_Enhancement(RhiEnhancement::DEPTH_OF_FIELD, DepthOfField.Get() != 0);
 		CCameraClass::Set_Field_Of_View(float(FieldOfView.Get()));

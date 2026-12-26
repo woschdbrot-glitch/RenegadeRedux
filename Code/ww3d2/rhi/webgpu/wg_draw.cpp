@@ -489,7 +489,14 @@ WGPUSampler Device::Get_Sampler(unsigned stage)
 /*
 ** Pipelines
 */
-WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type)
+// Holes cut by the alpha test (leaves, fences) get smooth edges too: the alpha says how much of the pixel is covered.
+bool Device::Alpha_To_Coverage(const GpuImage &target) const
+{
+	return target.Samples > 1 && RenderStates[D3DRS_ALPHATESTENABLE] != 0 && RenderStates[D3DRS_ALPHABLENDENABLE] == 0 &&
+		(RenderStates[D3DRS_ALPHAFUNC] == D3DCMP_GREATER || RenderStates[D3DRS_ALPHAFUNC] == D3DCMP_GREATEREQUAL);
+}
+
+WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &color_target)
 {
 	const WGPUPrimitiveTopology topology = Topology(type);
 	const bool triangles = topology == WGPUPrimitiveTopology_TriangleList || topology == WGPUPrimitiveTopology_TriangleStrip;
@@ -512,6 +519,8 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type)
 	key = Hash(key, blend ? 1 | uint64_t(rs[D3DRS_SRCBLEND]) << 8 | uint64_t(rs[D3DRS_DESTBLEND]) << 16 | uint64_t(rs[D3DRS_BLENDOP]) << 24 : 0);
 	key = Hash(key, uint64_t(has_depth) | (z_test ? 2 | uint64_t(rs[D3DRS_ZWRITEENABLE] != 0) << 2 | uint64_t(rs[D3DRS_ZFUNC]) << 4 : 0));
 	key = Hash(key, uint64_t(uint32_t(bias)) << 32 | slope_bits);
+	const bool coverage = Alpha_To_Coverage(color_target);
+	key = Hash(key, uint64_t(color_target.Format) << 8 | uint64_t(color_target.Samples) << 1 | uint64_t(coverage));
 	if (stencil) {
 		key = Hash(key, uint64_t(rs[D3DRS_STENCILFAIL]) | uint64_t(rs[D3DRS_STENCILZFAIL]) << 4 | uint64_t(rs[D3DRS_STENCILPASS]) << 8 |
 			uint64_t(rs[D3DRS_STENCILFUNC]) << 12 | uint64_t(rs[D3DRS_STENCILMASK] & 255) << 16 | uint64_t(rs[D3DRS_STENCILWRITEMASK] & 255) << 24);
@@ -563,7 +572,7 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type)
 	}
 	blending.alpha = blending.color;		// D3D9 without separate alpha blending
 	WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
-	target.format = WGPUTextureFormat_BGRA8Unorm;
+	target.format = color_target.Format;
 	target.blend = blend ? &blending : nullptr;
 	target.writeMask = rs[D3DRS_COLORWRITEENABLE] & 0xF;		// same bits
 	WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
@@ -601,8 +610,9 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type)
 	desc.primitive.stripIndexFormat = !strip ? WGPUIndexFormat_Undefined : wide ? WGPUIndexFormat_Uint32 : WGPUIndexFormat_Uint16;
 	desc.primitive.frontFace = WGPUFrontFace_CW;
 	desc.primitive.cullMode = cull == D3DCULL_CCW ? WGPUCullMode_Back : cull == D3DCULL_CW ? WGPUCullMode_Front : WGPUCullMode_None;
-	desc.multisample.count = 1;
+	desc.multisample.count = color_target.Samples;
 	desc.multisample.mask = 0xFFFFFFFF;
+	desc.multisample.alphaToCoverageEnabled = coverage;
 	desc.depthStencil = has_depth ? &depth : nullptr;
 	desc.fragment = &fragment;
 	WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(Dev, &desc);
@@ -611,9 +621,9 @@ WGPURenderPipeline Device::Get_Pipeline(D3DPRIMITIVETYPE type)
 }
 
 // Pipelines of the clears and copies: one triangle over the whole viewport.
-WGPURenderPipeline Device::Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, WGPUColorWriteMask mask, bool has_depth, bool write_z, bool write_stencil)
+WGPURenderPipeline Device::Create_Pass_Pipeline(WGPUShaderModule module, WGPUTextureFormat format, unsigned samples, WGPUColorWriteMask mask, bool has_depth, bool write_z, bool write_stencil)
 {
-	const uint64_t key = Hash(Hash(1, uint64_t(uintptr_t(module)) << 32 | uint64_t(format)), uint64_t(mask) << 3 | uint64_t(has_depth) << 2 | uint64_t(write_z) << 1 | uint64_t(write_stencil));
+	const uint64_t key = Hash(Hash(1, uint64_t(uintptr_t(module)) << 32 | uint64_t(format)), uint64_t(samples) << 8 | uint64_t(mask) << 3 | uint64_t(has_depth) << 2 | uint64_t(write_z) << 1 | uint64_t(write_stencil));
 	const auto found = Pipelines.find(key);
 	if (found != Pipelines.end()) {
 		return found->second;
@@ -641,7 +651,7 @@ WGPURenderPipeline Device::Create_Pass_Pipeline(WGPUShaderModule module, WGPUTex
 	desc.primitive.topology = WGPUPrimitiveTopology_TriangleList;
 	desc.primitive.frontFace = WGPUFrontFace_CW;
 	desc.primitive.cullMode = WGPUCullMode_None;
-	desc.multisample.count = 1;
+	desc.multisample.count = samples;
 	desc.multisample.mask = 0xFFFFFFFF;
 	desc.depthStencil = has_depth ? &depth : nullptr;
 	desc.fragment = &fragment;
@@ -661,7 +671,7 @@ void Device::Clear_Part(const D3DRECT &area, DWORD flags, D3DCOLOR color, float 
 	uint32_t offset;
 	ClearConstants constants = { To_Vec4(color), { std::clamp(z, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f } };
 	memcpy(Allocate(Constants, sizeof(DrawConstants), CONSTANTS_ALIGNMENT, offset), &constants, sizeof(constants));
-	wgpuRenderPassEncoderSetPipeline(Pass, Create_Pass_Pipeline(ClearModule, WGPUTextureFormat_BGRA8Unorm,
+	wgpuRenderPassEncoderSetPipeline(Pass, Create_Pass_Pipeline(ClearModule, Color_Target()->Format, Color_Target()->Samples,
 		(flags & D3DCLEAR_TARGET) ? WGPUColorWriteMask_All : WGPUColorWriteMask_None, DepthStencil != nullptr, (flags & D3DCLEAR_ZBUFFER) != 0, (flags & D3DCLEAR_STENCIL) != 0));
 	wgpuRenderPassEncoderSetBindGroup(Pass, 0, ConstantsGroup, 1, &offset);
 	wgpuRenderPassEncoderSetBindGroup(Pass, 1, Get_Texture_Group(Dummy, Dummy, Get_Sampler(0), Get_Sampler(0)), 0, nullptr);
@@ -675,7 +685,7 @@ void Device::Clear_Part(const D3DRECT &area, DWORD flags, D3DCOLOR color, float 
 }
 
 // Draws one image onto another in a pass of its own (none may be open).
-void Device::Blit(WGPUTextureView target, WGPUTextureFormat format, unsigned width, unsigned height, const RECT *area, GpuImage &source, const RECT *source_area, bool linear, bool gamma)
+void Device::Blit(WGPUTextureView target, WGPUTextureFormat format, unsigned width, unsigned height, const RECT *area, GpuImage &source, const RECT *source_area, bool linear, bool gamma, unsigned samples)
 {
 	if (!Fits(0)) {
 		Flush();
@@ -713,7 +723,7 @@ void Device::Blit(WGPUTextureView target, WGPUTextureFormat format, unsigned wid
 	desc.colorAttachmentCount = 1;
 	desc.colorAttachments = &attachment;
 	WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(Encoder, &desc);
-	wgpuRenderPassEncoderSetPipeline(pass, Create_Pass_Pipeline(BlitModule, format, WGPUColorWriteMask_All, false, false, false));
+	wgpuRenderPassEncoderSetPipeline(pass, Create_Pass_Pipeline(BlitModule, format, samples, WGPUColorWriteMask_All, false, false, false));
 	wgpuRenderPassEncoderSetBindGroup(pass, 0, ConstantsGroup, 1, &offset);
 	wgpuRenderPassEncoderSetBindGroup(pass, 1, Get_Texture_Group(source, Dummy, sampler, sampler), 0, nullptr);
 	if (area != nullptr) {
@@ -789,7 +799,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 	if (vertices != nullptr) Stream->Storage.Get_Static(WGPUBufferUsage_Vertex);
 	if (indices != nullptr) Indices->Storage.Get_Static(WGPUBufferUsage_Index);
 
-	WGPURenderPipeline pipeline = Get_Pipeline(type);
+	WGPURenderPipeline pipeline = Get_Pipeline(type, *target);
 	if (pipeline == nullptr) {
 		return D3D_OK;
 	}
@@ -893,7 +903,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 		c.border_color[stage] = To_Vec4(D3DCOLOR(ss[D3DSAMP_BORDERCOLOR]));
 	}
 	c.sampler_misc = { As_Float(SamplerStates[0][D3DSAMP_MIPMAPLODBIAS]), As_Float(SamplerStates[1][D3DSAMP_MIPMAPLODBIAS]), 0.0f, 0.0f };
-	c.ps_flags = { RenderStates[D3DRS_ALPHATESTENABLE] ? int(RenderStates[D3DRS_ALPHAFUNC]) : 0, fog ? 1 : 0, RenderStates[D3DRS_SPECULARENABLE] ? 1 : 0, 0 };
+	c.ps_flags = { RenderStates[D3DRS_ALPHATESTENABLE] ? int(RenderStates[D3DRS_ALPHAFUNC]) : 0, fog ? 1 : 0, RenderStates[D3DRS_SPECULARENABLE] ? 1 : 0, Alpha_To_Coverage(*target) ? 1 : 0 };
 
 	uint32_t constants_offset = LastConstants;
 	if (LastConstants == ~0u || memcmp(Constants.Cpu.data() + LastConstants, &c, sizeof(c)) != 0) {

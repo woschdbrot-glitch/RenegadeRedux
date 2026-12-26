@@ -35,8 +35,8 @@
 	#bar a { color: #9cf; margin-left: 1em; }
 	#saveError { margin-left: 1em; }
 	#panel { flex: 1; overflow: auto; padding: 1em 2em; }
-	#stage { flex: 1; min-height: 0; overflow: hidden; display: none; align-items: center; justify-content: center; background: #000; }
-	#canvas { flex: none; display: block; outline: none; }
+	#stage { flex: 1; min-height: 0; overflow: hidden; display: none; position: relative; background: #000; }
+	#canvas { position: absolute; display: block; outline: none; }
 	#picker { font-size: 1.1em; padding: 0.6em 1.2em; }
 	#status { white-space: pre-wrap; font-family: monospace; font-size: 0.85em; margin-top: 1em; }
 	.error { color: #f66; }
@@ -426,25 +426,29 @@ const canvasEl = document.getElementById("canvas");
 
 function showPanel(visible) {
 	panelEl.style.display = visible ? "block" : "none";
-	stageEl.style.display = visible ? "none" : "flex";
+	stageEl.style.display = visible ? "none" : "block";
 }
 document.getElementById("toggle").onclick = (e) => {
 	e.preventDefault();
 	showPanel(panelEl.style.display === "none");
 };
 
-// The engine takes its resolution from the size the canvas has when it starts. After that the picture
-// keeps its shape and is scaled into the window.
-let canvasShape = 0;
+// The canvas covers whole pixels of the screen, an even number of them, and the engine draws exactly as many
+// (Commando/web/canvassize.cpp): then the browser shows the picture as it is instead of blurring it.
 function fitCanvas() {
-	const width = stageEl.clientWidth, height = stageEl.clientHeight;
-	if (width === 0 || height === 0) {
+	const ratio = window.devicePixelRatio;
+	const stage = stageEl.getBoundingClientRect();
+	const left = Math.ceil(stage.left * ratio - 0.05), top = Math.ceil(stage.top * ratio - 0.05);
+	const width = Math.floor(stage.right * ratio + 0.05) - left & ~1, height = Math.floor(stage.bottom * ratio + 0.05) - top & ~1;
+	if (width <= 0 || height <= 0) {
 		return;
 	}
-	const shape = canvasShape || width / height;
-	canvasEl.style.width = Math.floor(Math.min(width, height * shape)) + "px";
-	canvasEl.style.height = Math.floor(Math.min(height, width / shape)) + "px";
+	canvasEl.style.left = left / ratio - stage.left + "px";
+	canvasEl.style.top = top / ratio - stage.top + "px";
+	canvasEl.style.width = width / ratio + "px";
+	canvasEl.style.height = height / ratio + "px";
 }
+window.addEventListener("resize", fitCanvas);		// also when only the zoom changes
 new ResizeObserver(fitCanvas).observe(stageEl);
 
 // Leave these keys to the browser; the engine would take them all.
@@ -465,7 +469,6 @@ async function startEngine() {
 	logLine("Dateien bereit, rufe main() auf.");
 	showPanel(false);
 	fitCanvas();
-	canvasShape = canvasEl.clientWidth / canvasEl.clientHeight;
 	runningEl.textContent = "Spiel startet...";
 	// Let the browser show that before the engine keeps it busy.
 	await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));

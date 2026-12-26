@@ -44,6 +44,7 @@ const LocalTextEntry Entries[] =
 	{ U_CHAR("Smooth silhouettes *"),		U_CHAR("Glatte Konturen *"),			U_CHAR("Contours liss\u00E9s *") },
 	{ U_CHAR("Lit decals *"),				U_CHAR("Beleuchtete Decals *"),			U_CHAR("Impacts \u00E9clair\u00E9s *") },
 	{ U_CHAR("Grass *"),					U_CHAR("Gras *"),						U_CHAR("Herbe *") },
+	{ U_CHAR("Smooth edges"),				U_CHAR("Kantengl\u00E4ttung"),		U_CHAR("Anticr\u00E9nelage") },
 	{ U_CHAR("Motion blur"),				U_CHAR("Bewegungsunsch\u00E4rfe"),		U_CHAR("Flou de mouvement") },
 	{ U_CHAR("Depth of field"),				U_CHAR("Tiefensch\u00E4rfe"),			U_CHAR("Profondeur de champ") },
 	{ U_CHAR("Max detail LOD"),				U_CHAR("Maximale Details"),				U_CHAR("D\u00E9tails maximum") },
