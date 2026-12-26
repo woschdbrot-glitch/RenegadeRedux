@@ -61,15 +61,26 @@ unverändert über den echten Code):
    angelegt, Vorschaubilder (`Always.thu`) werden erzeugt, und ein fehlendes
    Intro-Video wird korrekt als "nicht gefunden, übersprungen" erkannt (die
    Filme waren absichtlich nicht Teil dieses Tests).
-4. **Jetzt anstehender, noch offener Fehler:** Direkt danach stürzt das
-   Programm ab ("memory access out of bounds"), beim Versuch, Text für das
-   Hauptmenü darzustellen (`FontCharsClass::Get_Char_Data`, über
-   `Render2DSentenceClass`/`MenuEntryCtrlClass` bis zu
-   `MainMenuDialogClass::Display`). Das hängt mit der Platzhalter-Textdarstellung
-   zusammen, die in einer früheren Sitzung für M1 eingebaut wurde (es gibt
-   noch keine echte Schriftdarstellung – das kommt erst mit M3). Die genaue
-   Ursache in `Get_Char_Data`/`Store_Null_Char` (`Code/ww3d2/render2dsentence.cpp`)
-   war der nächste Schritt, als die Sitzung hier pausiert wurde.
+4. **Absturz beim Hauptmenü – behoben am 2026-12-26.** Früherer Verdacht war
+   der Schrift-Platzhalter; der war es nicht. Ursache: Die Spieldaten speichern
+   Text mit 2 Byte pro Zeichen (UTF-16, siehe `READ_WIDESTRING_CHUNK` in
+   `Code/wwlib/chunkio.h`), `wchar_t` hat unter Emscripten aber 4 Byte. Je zwei
+   Buchstaben landeten so in einem unsinnigen Zeichen, und
+   `FontCharsClass::Get_Char_Data` griff damit neben seine Tabelle. Jetzt
+   benutzt der Web-Build `Code/wwlib/utf16/unichar.h` (`char16_t`, gleiche
+   Schnittstelle wie die Windows- und die ICU-Variante). Test dazu:
+   `tests/wwlib/Utf16UnicharTests.cpp` (`wwlib_utf16_unichar_tests`).
+5. **Stand danach:** Die Engine erreicht das Hauptmenü und bleibt stabil in
+   dessen Schleife (40 s im Browser-Test mit echten Daten, Stack-Proben zeigen
+   laufend `MenuDialogClass::Render`, `MenuBackDropClass::Render`, ...). Zu
+   sehen ist nichts, das Bild kommt mit M3.
+
+**Nächste Schritte für M2:**
+
+- Die Hauptschleife gibt den Browser nie frei: Sobald das Menü läuft, reagiert
+  der Tab nicht mehr, und auch die Textausgabe auf der Seite bleibt stehen.
+  Das ist kein Absturz. Entscheidung Worker oder Asyncify (CLAUDE.md) steht an.
+- Ein Level laden (Abnahme von M2), am Menü vorbei, da es noch kein Bild gibt.
 
 **Zum Debuggen eingebaut, noch im Code:** `--emit-symbol-map` im Web-Link
 (erzeugt `renegade.html.symbols`, übersetzt die kryptischen
@@ -290,6 +301,9 @@ ein reiner `win`-Build gebraucht hätte.
 ```
 build_web.bat
 ```
+
+(Das Preset baut seit 2026-12-26 nur noch das Ziel `renegade`; vorher versuchte es
+auch den reinen Windows-Launcher zu bauen und brach dort ab.)
 
 (unter `E:\Projekte\WebRenegade\build_web.bat` – setzt `EMSDK` und den PATH für
 cmake/ninja/emcc/node/python von Hand, siehe Falle oben, dann `cmake --preset web`

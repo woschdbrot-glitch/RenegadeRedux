@@ -160,6 +160,8 @@ endif()
 
 if(TARGET icu)
     list(APPEND WWLIB_SRC icu/unichar.h)
+elseif(EMSCRIPTEN)
+    list(APPEND WWLIB_SRC utf16/unichar.h)
 else()
     list(APPEND WWLIB_SRC wchar/unichar.h)
 endif()

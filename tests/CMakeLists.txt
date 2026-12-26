@@ -26,6 +26,12 @@ if(WIN32)
         LIBRARIES wwcommon vfw32 winmm)
 endif()
 
+# The web build's wide text; header only, so it is tested on every platform.
+w3d_add_test(wwlib_utf16_unichar_tests
+    SOURCES wwlib/Utf16UnicharTests.cpp)
+target_include_directories(wwlib_utf16_unichar_tests PRIVATE "${code_dir}/wwlib")
+target_compile_features(wwlib_utf16_unichar_tests PRIVATE cxx_std_20)
+
 # Keep this target independent of wwlib so Linux can exercise the message pump
 # before the entire library is portable.
 w3d_add_test(wwlib_msgloop_tests

@@ -193,8 +193,8 @@ bool Open_Menu (const std::string &name)
 		EncyclopediaMgrClass::Reveal_All_Objects ();
 		EVAEncyclopediaMenuClass::Display (EVAEncyclopediaMenuClass::TAB_ID (arg));
 	} else if (base == "message") {
-		DlgMsgBox::DoDialog (L"Title of the message box",
-			L"This is a message with a fairly long text, such as the ones about a lost connection or a file that could not be read, over several lines.", DlgMsgBox::YesNo);
+		DlgMsgBox::DoDialog (U_CHAR("Title of the message box"),
+			U_CHAR("This is a message with a fairly long text, such as the ones about a lost connection or a file that could not be read, over several lines."), DlgMsgBox::YesNo);
 	} else if (base == "terminal") {
 		CNCPurchaseMainMenuClass *dialog = new CNCPurchaseMainMenuClass;
 		dialog->Set_Team (PurchaseSettingsDefClass::TEAM (arg));

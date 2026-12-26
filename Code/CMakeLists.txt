@@ -63,6 +63,11 @@ if(TARGET icu)
         wwlib/icu
     )
     target_link_libraries(wwcommon INTERFACE icu)
+elseif(EMSCRIPTEN)
+    # wchar_t is 4 bytes here, the game's files hold 2-byte UTF-16 text
+    target_include_directories(wwcommon INTERFACE
+        wwlib/utf16
+    )
 else()
     target_include_directories(wwcommon INTERFACE
         wwlib/wchar
