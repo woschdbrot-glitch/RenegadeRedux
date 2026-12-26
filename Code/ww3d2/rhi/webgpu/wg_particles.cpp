@@ -21,7 +21,7 @@
 **
 ** Smoke, dust and fire are flat pictures. Where one cuts into a wall or the ground a hard line shows; it goes away if
 ** the picture fades out the closer it is to what lies behind it. For that the depth of the opaque world is copied once
-** per frame, before the first particle (ParticleDepth, one value per pixel), and fragment_soft in wg_shaders.h
+** per frame, before the first particle (DepthCopy, one value per pixel), and fragment_soft in wg_shaders.h
 ** compares with it. The rules are those of the Vulkan backend (../vulkan/vk_draw.cpp), without its lit smoke.
 */
 
@@ -93,8 +93,11 @@ void Device::SetTextureName(RhiBaseTexture *texture, const char *name)
 	for (char &c : lower) {
 		c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
 	}
-	static_cast<Texture *>(texture)->Halo = lower.find("halo") != std::string::npos || lower.find("flare") != std::string::npos ||
-		lower.find("flar0") != std::string::npos;
+	auto has = [&lower](const char *word) { return lower.find(word) != std::string::npos; };
+	Texture &named = *static_cast<Texture *>(texture);
+	named.Water = (has("water") || has("wtr") || has("ocean")) && !has("fall") && !has("tib");	// (tiberium pools stay as they are)
+	named.WaterMirror = named.Water && has("bump");
+	named.Halo = has("halo") || has("flare") || has("flar0");
 }
 
 // Layouts, also needed by the pipelines of the particles.
@@ -114,8 +117,8 @@ bool Device::Create_Particle_Resources(void)
 
 void Device::Destroy_Particle_Targets(void)
 {
-	Destroy_Image(ParticleDepth);
-	for (WGPUBindGroup *group : { &CopyDepthGroup, &ParticleDepthGroup }) {
+	Destroy_Image(DepthCopy);
+	for (WGPUBindGroup *group : { &CopyDepthGroup, &DepthCopyGroup }) {
 		if (*group != nullptr) {
 			wgpuBindGroupRelease(*group);
 			*group = nullptr;
@@ -144,7 +147,7 @@ void Device::Destroy_Particle_Resources(void)
 int Device::Particle_Kind(void) const
 {
 	const DWORD *rs = RenderStates;
-	if (!OpaqueDone || !World_Redirect() || DepthStencil == nullptr || ParticleDepth.Texture == nullptr || Marking) {
+	if (!Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES) || !OpaqueDone || !World_Redirect() || DepthStencil == nullptr || DepthCopy.Texture == nullptr || Marking) {
 		return 0;
 	}
 	// Not glows (dazzles, lens flares), drawn over everything, nor meshes, nor decals (depth bias).
@@ -164,10 +167,10 @@ int Device::Particle_Kind(void) const
 
 float Device::Soft_Fade(void) { return SOFT_FADE; }
 
-// Copies the world's depth at the first particle of a frame.
-bool Device::Prepare_Particle_Depth(void)
+// Copies the world's depth (once per frame, unless something changes it).
+bool Device::Copy_Scene_Depth(void)
 {
-	if (ParticleDepthReady) {
+	if (DepthCopyReady) {
 		return true;
 	}
 	if (!Create_Particle_Resources()) {
@@ -183,7 +186,7 @@ bool Device::Prepare_Particle_Depth(void)
 		WGPUPipelineLayout layout = wgpuDeviceCreatePipelineLayout(Dev, &layout_desc);
 		WGPUShaderModule module = Create_Module(Dev, (std::string(several ? MultiSampleDepth : OneSampleDepth) + CopyDepthShader).c_str());
 		WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
-		target.format = ParticleDepth.Format;
+		target.format = DepthCopy.Format;
 		WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
 		fragment.module = module;
 		fragment.entryPoint = { "fragment_main", WGPU_STRLEN };
@@ -207,14 +210,14 @@ bool Device::Prepare_Particle_Depth(void)
 		WGPUTextureView depth = wgpuTextureCreateView(SceneDepth.Texture, &depth_only);
 		CopyDepthGroup = Create_Texture_Group(Dev, CopyDepthLayouts[several], depth);
 		wgpuTextureViewRelease(depth);
-		ParticleDepthGroup = Create_Texture_Group(Dev, SceneDepthLayout, ParticleDepth.View);
+		DepthCopyGroup = Create_Texture_Group(Dev, SceneDepthLayout, DepthCopy.View);
 	}
 	End_Rendering();
 	if (Encoder == nullptr) {
 		Encoder = wgpuDeviceCreateCommandEncoder(Dev, nullptr);
 	}
 	WGPURenderPassColorAttachment attachment = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
-	attachment.view = ParticleDepth.AttachmentView;
+	attachment.view = DepthCopy.AttachmentView;
 	attachment.loadOp = WGPULoadOp_Clear;
 	attachment.storeOp = WGPUStoreOp_Store;
 	WGPURenderPassDescriptor desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
@@ -226,7 +229,7 @@ bool Device::Prepare_Particle_Depth(void)
 	wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
 	wgpuRenderPassEncoderEnd(pass);
 	wgpuRenderPassEncoderRelease(pass);
-	ParticleDepthReady = true;
+	DepthCopyReady = true;
 	return true;
 }
 

@@ -68,7 +68,7 @@ struct Draw {
 	lights : array<Light, 4>,
 	border_color : array<vec4f, 2>,
 	sampler_misc : vec4f,	// mip level bias of both stages
-	soft : vec4f,			// particles: distance over which they fade (m), 1 by alpha or 2 by colour
+	soft : vec4f,			// distance over which particles fade (m), kind: 1 fades by alpha, 2 by colour; water: 3 surface, 4 layer that adds to it, 5 see-through surface; 1: a pool, still
 	mark : vec4f,			// for SceneMarks: the sun among the lights (-1: none), kind of surface, share of the sun if prelit, occlusion
 }
 
@@ -77,7 +77,7 @@ struct Draw {
 @group(1) @binding(1) var tex1 : texture_2d<f32>;
 @group(1) @binding(2) var samp0 : sampler;
 @group(1) @binding(3) var samp1 : sampler;
-@group(2) @binding(0) var scene_depth : texture_2d<f32>;		// fragment_soft only
+@group(2) @binding(0) var scene_depth : texture_2d<f32>;		// fragment_soft and fragment_water only
 
 const VS_LIGHTING = 1;
 const VS_NORMALIZE = 2;

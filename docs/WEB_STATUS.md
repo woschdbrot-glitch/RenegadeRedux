@@ -55,11 +55,21 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   Feuer laufen auf den letzten 0,75 m vor Wand und Boden aus, statt hart abzuschneiden. Es fehlt die Beleuchtung des Rauchs.
   - Geprüft mit Dauerrauch (`OPENW3D_CAPTURE_EMITTER=e_dsp_smokebig`) im Tutorial, 3 Blicke: Chromium mit und ohne
     Kantenglättung sowie mit HDR und Schatten zusammen, Firefox mit Kantenglättung; keine WebGPU-Fehler. M01 gegen Windows
-    mit Schalter aus wie an 0,3 % der Pixel über 8/255. Nicht geprüft: das Einschalten über das Menü.
+    mit Schalter aus wie an 0,3 % der Pixel über 8/255. Einschalten über das Menü geprüft (Chromium, bleibt nach Neuladen an).
   - Bildrate (Firefox, 2560x1348, RTX 5080, Kamera vor dem Rauch, je zwei Läufe): ohne 707/698, mit 690/694 Bilder/s.
   - **Fehler in der Windows-Version, nicht behoben:** Dort ändert der Schalter das Bild nicht (0,00 % der Pixel, laut Log an).
     Vermutete Ursache: `ffp.frag` rechnet die Tiefe für `_34 = +1` um, die Engine benutzt -1; `Behind()` hat dieselbe Formel.
-  - Noch offen in Punkt 5: Wasser, Wetter, Gras und Bäume, beleuchteter Rauch.
+  - **Wasser** gebaut und geprüft (Bestätigung des Inhabers steht aus). Schalter "Water" (Vorgabe aus, wirkt nach Neuladen), Aufbau siehe
+    Köpfe von `rhi/webgpu/wg_water.cpp` und `wg_water_shader.h`: Wellen, sichtbarer Grund, Spiegelungen, Schaum am Ufer, Sonnenglanz.
+    Ohne Raytracing: gespiegelt wird nur, was im Bild zu sehen ist. Wasserfälle und Bäche bleiben wie im Original.
+    - Geprüft: M01 (4 Blicke, auch mit HDR, Schatten und weichen Partikeln zusammen), Tutorial-Becken (2), M03 (8, nur im Test
+      geladen; die Seite lädt bisher nur M00, M01, M13) in Chromium, M01 auch in Firefox; keine WebGPU-Fehler. Menü geprüft
+      (Chromium). M01 mit Schalter aus gegen Windows wie zuvor 0,3 bis 0,4 % der Pixel über 8/255. Windows-Bau und 7 Tests in Ordnung.
+    - Bildrate (Firefox, 2560x1348, RTX 5080, Kamera am Strand, je zwei Läufe): ohne 961/962, mit 734/738 Bilder/s (+0,3 ms).
+    - Nicht geprüft: Sonnenglanz (kein geprüfter Blick zeigt ihn), Kamera unter Wasser, Bewegung (nur Standbilder), schwächere Grafikkarten.
+    - Kein direkter Vergleich mit dem Raytracing-Wasser von Windows: Das greift in M01 und M03 nicht (in C&C_Islands schon, Ursache
+      ungeklärt), und C&C_Islands stürzt im Browser beim Start ab ("memory access out of bounds", auch ohne Wassereffekt; Mehrspieler).
+  - Noch offen in Punkt 5: Wetter, Gras und Bäume, beleuchteter Rauch.
 - Vorgemerkt auf seinen Wunsch: die Schatten in einem späteren Schritt noch einmal verschönern (was genau, dann mit ihm klären).
 - Offen: Rest von Punkt 5 sowie Punkte 6 und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
 

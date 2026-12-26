@@ -142,6 +142,8 @@ public:
 	DWORD Usage;
 	D3DPOOL Pool;
 	GpuImage Gpu;
+	bool Water = false;		// a water surface
+	bool WaterMirror = false;	// its painted reflection
 	bool Halo = false;		// a glow that sits on its lamp, not a particle
 
 private:
@@ -293,6 +295,7 @@ public:
 	void SetRenderPhase(RhiRenderPhase phase) override;
 	void SetWorldCamera(const D3DMATRIX &view, const D3DMATRIX &projection) override;
 	void SetSunLight(const float *toward_sun) override;
+	void SetSunColor(const float *rgb) override { SunColor[0] = rgb[0]; SunColor[1] = rgb[1]; SunColor[2] = rgb[2]; }
 	void SetDrawLighting(RhiDrawLighting lighting) override { DrawLighting = lighting; }
 	void SetMotionObject(const void *key, const D3DMATRIX *) override { DrawObject = key; }
 	void SetTraceMode(RhiTraceMode mode) override { TraceMode = mode; }
@@ -333,9 +336,41 @@ private:
 	bool World_Redirect(void) const { return InScene && RenderTarget == BackBuffer && (DepthStencil == nullptr || DepthStencil == AutoDepth); }
 	bool Ensure_Scene_Targets(void);
 	void Destroy_Scene_Targets(void);
-	void Resolve_Scene(GpuImage &target);
+	void Resolve_Scene(GpuImage &target, bool keep = false);
 	void Filter(WGPUShaderModule module, GpuImage &target, GpuImage &source0, GpuImage &source1, float p0, float p1, float p2, float p3);
 	bool Tone_Map(GpuImage &source, GpuImage &target);
+
+	// How the fixed-function shader ends: as in D3D9, or with one of the effects that read the picture behind.
+	enum class Special { NONE, PARTICLE, WATER };
+
+	// wg_water.cpp
+	struct WaterDraw		// a water surface that waits for the rest of the opaque world
+	{
+		D3DMATRIX World, View, Projection, TextureTransforms[2];
+		DWORD RenderStates[256], StageStates[2][33], SamplerStates[2][14];
+		D3DMATERIAL9 Material;
+		D3DLIGHT9 Lights[8];
+		BOOL LightEnabled[8];
+		RhiBaseTexture *Textures[2];
+		VertexBuffer *Stream;
+		IndexBuffer *Indices;
+		UINT StreamOffset, StreamStride;
+		DWORD FVF;
+		RhiDrawLighting Lighting;
+		D3DVIEWPORT9 Viewport;
+		D3DPRIMITIVETYPE Type;
+		INT BaseVertex;
+		UINT MinIndex, NumVertices, StartIndex, PrimCount;
+	};
+	bool Is_Water(void) const;
+	void Defer_Water(D3DPRIMITIVETYPE type, INT base_vertex, UINT min_index, UINT num_vertices, UINT start_index, UINT prim_count);
+	void Swap_State(WaterDraw &draw);
+	void Draw_Waiting_Water(void);
+	void Drop_Waiting_Water(void);
+	bool Prepare_Water(void);
+	void Destroy_Water_Targets(void);
+	void Destroy_Water_Resources(void);
+	void Shade_World(void);		// wg_shadows.cpp
 
 	// wg_particles.cpp
 	bool Create_Particle_Resources(void);
@@ -343,7 +378,7 @@ private:
 	void Destroy_Particle_Resources(void);
 	int Particle_Kind(void) const;
 	static float Soft_Fade(void);
-	bool Prepare_Particle_Depth(void);
+	bool Copy_Scene_Depth(void);
 
 	// wg_shadows.cpp
 	struct Sphere { float Centre[3], Radius; };
@@ -397,7 +432,7 @@ private:
 	uint8_t *Allocate(Ring &ring, size_t size, size_t alignment, uint32_t &offset);
 	bool Fits(size_t geometry_bytes) const;
 	bool Alpha_To_Coverage(const GpuImage &target) const;
-	WGPURenderPipeline Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &target, bool soft);
+	WGPURenderPipeline Get_Pipeline(D3DPRIMITIVETYPE type, const GpuImage &target, Special special);
 	WGPUSampler Get_Sampler(unsigned stage);
 	WGPUSampler Get_Clamp_Sampler(bool linear);
 	WGPUBindGroup Get_Texture_Group(GpuImage &image0, GpuImage &image1, WGPUSampler sampler0, WGPUSampler sampler1);
@@ -432,7 +467,7 @@ private:
 	WGPUBuffer BoundVertices = nullptr, BoundIndices = nullptr;
 	uint32_t BoundVertexOffset = 0;
 	bool BoundWideIndices = false;
-	bool BoundParticleDepth = false;
+	WGPUBindGroup BoundSceneCopies = nullptr;
 	D3DVIEWPORT9 BoundViewport = {};
 	DWORD BoundStencilRef = 0, BoundBlendFactor = 0;
 
@@ -483,12 +518,23 @@ private:
 
 	// Soft particles (wg_particles.cpp)
 	bool WorldCameraKnown = false, OpaqueDone = false;		// in this frame's world pass
-	bool ParticleDepthReady = false;
-	GpuImage ParticleDepth;
+	bool DepthCopyReady = false;
+	GpuImage DepthCopy;
 	WGPUBindGroupLayout SceneDepthLayout = nullptr, CopyDepthLayouts[2] = {};
 	WGPUPipelineLayout SoftLayout = nullptr;
 	WGPURenderPipeline CopyDepthPipelines[2] = {};
-	WGPUBindGroup CopyDepthGroup = nullptr, ParticleDepthGroup = nullptr;
+	WGPUBindGroup CopyDepthGroup = nullptr, DepthCopyGroup = nullptr;
+
+	// Water (wg_water.cpp)
+	std::vector<WaterDraw> WaitingWater;
+	bool WaterReady = false;
+	GpuImage SceneBehind;		// the picture without water
+	float WaterSun[4] = {};
+	float SunColor[3] = { 1.0f, 1.0f, 1.0f };
+	WGPUBuffer WaterBuffer = nullptr;
+	WGPUBindGroupLayout WaterGroupLayout = nullptr;
+	WGPUPipelineLayout WaterLayout = nullptr;
+	WGPUBindGroup WaterGroup = nullptr;
 
 	// Shadows and occlusion (wg_shadows.cpp)
 	D3DMATRIX WorldView = {}, WorldProjection = {};

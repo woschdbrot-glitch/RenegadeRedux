@@ -721,6 +721,7 @@ DlgConfigEnhancementsTabClass::Disable_Unsupported_Options (void)
 		}
 	}
 	if (!Rhi_Supports_Ray_Tracing ()) {
+		Set_Dlg_Item_Text (IDC_WATER_CHECK, Local_Text (U_CHAR("Water *")));
 		for (int control : { IDC_RT_REFLECTIONS_CHECK, IDC_RT_GI_CHECK, IDC_RT_RELIGHT_CHECK }) {
 			Enable_Dlg_Item (control, false);
 		}

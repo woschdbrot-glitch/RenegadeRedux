@@ -50,12 +50,13 @@ bool Device::Ensure_Scene_Targets(void)
 	const unsigned samples = Rhi_Get_Enhancement(RhiEnhancement::ANTIALIASING) ? ANTIALIASING_SAMPLES : 1;
 	const bool marks = Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION);
 	const bool soft = Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES);
-	if (samples == 1 && !hdr && !marks && !soft) {
+	const bool water = Rhi_Get_Enhancement(RhiEnhancement::WATER);
+	if (samples == 1 && !hdr && !marks && !soft && !water) {
 		Destroy_Scene_Targets();
 		return false;
 	}
 	if (SceneColor.Texture != nullptr && SceneColor.Width == back->Width && SceneColor.Height == back->Height && SceneColor.Samples == samples && SceneColor.Format == format && (SceneMarks.Texture != nullptr) == marks &&
-		(ParticleDepth.Texture != nullptr) == soft) {
+		(DepthCopy.Texture != nullptr) == (soft || water) && (SceneBehind.Texture != nullptr) == water) {
 		return true;
 	}
 	Destroy_Scene_Targets();
@@ -66,11 +67,14 @@ bool Device::Ensure_Scene_Targets(void)
 	if (marks && !Create_Image(SceneMarks, WGPUTextureFormat_RGBA8Unorm, back->Width, back->Height, 1, readable, samples)) {
 		return false;
 	}
-	if (soft && !Create_Image(ParticleDepth, WGPUTextureFormat_R32Float, back->Width, back->Height, 1, readable)) {
+	if (water && !Create_Image(SceneBehind, format, back->Width, back->Height, 1, readable)) {
+		return false;
+	}
+	if ((soft || water) && !Create_Image(DepthCopy, WGPUTextureFormat_R32Float, back->Width, back->Height, 1, readable)) {
 		return false;
 	}
 	return Create_Image(SceneColor, format, back->Width, back->Height, 1, samples > 1 ? WGPUTextureUsage_RenderAttachment : readable, samples) &&
-		Create_Image(SceneDepth, WGPUTextureFormat_Depth24PlusStencil8, back->Width, back->Height, 1, marks || soft ? readable : WGPUTextureUsage_RenderAttachment, samples);
+		Create_Image(SceneDepth, WGPUTextureFormat_Depth24PlusStencil8, back->Width, back->Height, 1, marks || soft || water ? readable : WGPUTextureUsage_RenderAttachment, samples);
 }
 
 void Device::Destroy_Scene_Targets(void)
@@ -80,20 +84,21 @@ void Device::Destroy_Scene_Targets(void)
 	Destroy_Image(SceneResolved);
 	Destroy_Image(SceneMarks);
 	Destroy_Particle_Targets();
+	Destroy_Water_Targets();
 	for (int i = 0; i < BLOOM_LEVELS; ++i) {
 		Destroy_Image(BloomDown[i]);
 		Destroy_Image(BloomUp[i]);
 	}
 }
 
-// Averages the samples of the scene into 'target'.
-void Device::Resolve_Scene(GpuImage &target)
+// Averages the samples of the scene into 'target'; 'keep': more will be drawn to it.
+void Device::Resolve_Scene(GpuImage &target, bool keep)
 {
 	WGPURenderPassColorAttachment attachment = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
 	attachment.view = SceneColor.AttachmentView;
 	attachment.resolveTarget = target.AttachmentView;
 	attachment.loadOp = WGPULoadOp_Load;
-	attachment.storeOp = WGPUStoreOp_Discard;
+	attachment.storeOp = keep ? WGPUStoreOp_Store : WGPUStoreOp_Discard;
 	WGPURenderPassDescriptor desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
 	desc.colorAttachmentCount = 1;
 	desc.colorAttachments = &attachment;
@@ -144,7 +149,8 @@ void Device::SetRenderPhase(RhiRenderPhase phase)
 		return;
 	}
 	Phase = phase;
-	WorldCameraKnown = OpaqueDone = ParticleDepthReady = false;
+	WorldCameraKnown = OpaqueDone = DepthCopyReady = WaterReady = false;
+	Drop_Waiting_Water();
 	if (phase == RhiRenderPhase::WORLD) {
 		if (RenderTarget != BackBuffer || !Ensure_Scene_Targets()) {
 			return;

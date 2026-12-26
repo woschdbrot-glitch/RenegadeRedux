@@ -32,6 +32,7 @@ const LocalTextEntry Entries[] =
 	{ U_CHAR("RT ambient occlusion *"),		U_CHAR("RT-Kontaktschatten *"),		U_CHAR("Occlusion amb. RT *") },
 	{ U_CHAR("Light and shadow"),			U_CHAR("Licht und Schatten"),			U_CHAR("Lumi\u00E8re et ombre") },
 	{ U_CHAR("Sun shadows"),				U_CHAR("Sonnenschatten"),				U_CHAR("Ombres du soleil") },
+	{ U_CHAR("Water *"),					U_CHAR("Wasser *"),					U_CHAR("Eau *") },
 	{ U_CHAR("Ambient occlusion"),			U_CHAR("Kontaktschatten"),			U_CHAR("Occlusion ambiante") },
 	{ U_CHAR("RT reflections *"),			U_CHAR("RT-Spiegelungen *"),			U_CHAR("Reflets RT *") },
 	{ U_CHAR("RT indirect light *"),		U_CHAR("RT-Indirektlicht *"),			U_CHAR("Lum. indirecte RT *") },

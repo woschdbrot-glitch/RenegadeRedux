@@ -132,6 +132,11 @@ void Device::SetWorldCamera(const D3DMATRIX &view, const D3DMATRIX &projection)
 
 void Device::SetSunLight(const float *toward_sun)
 {
+	const bool sun = toward_sun != nullptr && std::isfinite(toward_sun[0]) && std::isfinite(toward_sun[1]) && std::isfinite(toward_sun[2]);
+	for (int i = 0; i < 3; ++i) {
+		WaterSun[i] = sun ? toward_sun[i] : 0.0f;
+	}
+	WaterSun[3] = sun ? 1.0f : 0.0f;
 	SunValid = Marking && toward_sun != nullptr && std::isfinite(toward_sun[0]) && std::isfinite(toward_sun[1]) && std::isfinite(toward_sun[2]) &&
 		Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) && Create_Shadow_Resources();
 	if (!SunValid) {
@@ -766,6 +771,14 @@ void Device::Shade(GpuImage &target, WGPUBindGroup group, WGPURenderPipeline fir
 }
 
 void Device::OpaqueWorldDone(void)
+{
+	Shade_World();
+	if (OpaqueDone) {
+		Draw_Waiting_Water();
+	}
+}
+
+void Device::Shade_World(void)
 {
 	// (also called for the sky, before the world's camera is known, and for casters handed in before the world)
 	OpaqueDone = OpaqueDone || (WorldCameraKnown && TraceMode != RhiTraceMode::SHADOW_ONLY && World_Redirect());
