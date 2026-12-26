@@ -117,6 +117,7 @@ const int	STEP_TICKS = TICKS_PER_SECOND / 30;
 const int	MENU_WAIT_FRAMES = 30;				// frames to let the menu finish appearing
 int			PrerollFrames = 3;					// frames rendered at a view before capturing (--capture-preroll)
 bool		MenuShot = false;					// --capture-menu-shot: also save the main menu as menu.tga
+bool			HandOver = false;					// --capture-hand-over: only load the level, then the user plays it
 int			PlaySeconds = 0;					// --capture-play N: after settling, run N s in real time with real focus, logging frame times
 FILE			*PlayLog = nullptr;
 std::chrono::steady_clock::time_point PlayStart;
@@ -843,6 +844,10 @@ int RenderCaptureClass::Parse_Argument(int argc, char *argv[], int i)
 		MenuShot = true;
 		return 1;
 	}
+	if (strcmp(cmd, "--capture-hand-over") == 0) {
+		HandOver = true;
+		return 1;
+	}
 	if (strcmp(cmd, "--capture-play") == 0) {
 		if (!has_value) return -1;
 		PlaySeconds = atoi(argv[i + 1]);
@@ -1017,6 +1022,14 @@ void RenderCaptureClass::Think(void)
 				}
 				WWRELEASE_SAY(("Level %s loaded: %d game objects, %d static objects\n", (const char *)The_Game()->Get_Map_Name(),
 					GameObjManager::Get_Game_Obj_List()->Get_Count(), statics));
+				if (HandOver) {
+					TimeManager::Set_Fixed_Frame_Ticks(-1);
+					Input::Set_Ignore_User_Input(false);
+					DirectInput::Set_Passive(false);
+					Set_State(CaptureState::DONE);
+					Enabled = false;
+					break;
+				}
 				Set_State(CaptureState::SETTLE);
 			}
 			break;

@@ -755,9 +755,7 @@ static BOOL Create_Main_Window(void)
 	// already guarded to _WIN32), so the SDL_Window itself stands in as the opaque handle.
 	MainWindow = reinterpret_cast<HWND>(window);
 	SDL_HideCursor();		// the menus draw their own
-
-	// Real mouse capture (pointer lock) needs a user gesture in a browser and isn't wired up
-	// yet - that's milestone M4 (see CLAUDE.md), not attempted here.
+	// The mouse is held while playing, see Update_Mouse_Lock in sdlevents.cpp.
 #endif // _WIN32
 
 #else

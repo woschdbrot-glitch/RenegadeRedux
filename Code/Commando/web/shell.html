@@ -205,7 +205,7 @@ async function populateEngineFilesystem() {
 // Uses the engine's own unattended test mode (Code/Commando/rendercapture.cpp), playing on for a year.
 function engineArguments() {
 	const level = new URLSearchParams(location.search).get("level");
-	return level ? ["--capture-mission", level, "--capture-play", "31536000"] : [];
+	return level ? ["--capture-mission", level, "--capture-hand-over"] : [];
 }
 
 // The graphics card. Asking for it takes a moment, which the engine can't wait for itself.

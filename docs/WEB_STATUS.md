@@ -20,6 +20,18 @@ Ordnerauswahl im Browser, Kopie in OPFS, Zugriff aus einem Worker; Abnahme ist,
 dass die Engine die MIX-Archive des Inhabers liest und ein Level ohne Bild
 lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
 
+**M4 (Spielbar) – in Arbeit seit 2026-12-26.** Ziel: Eingabe, Ton, Speichern; Abnahme:
+Mission 1 von Anfang bis Ende im Browser.
+- **Erledigt: Steuerung.** Die Maus wird im Level gehalten (Pointer Lock, `Update_Mouse_Lock`
+  in `sdlevents.cpp`, Browserteil in `Commando/web/mouselock.cpp`) und in Menüs freigegeben.
+  Mit Escape beendet der Browser die Sperre selbst, ohne die Taste zu melden; das Spiel
+  behandelt das wie Escape. In Firefox und Chromium geprüft: Umsehen, Laufen, Schießen,
+  Nachladen, Pausenmenü, Resume. Der Druck auf Escape ist nur nachgestellt
+  (`document.exitPointerLock()`), eine echte Taste kann Playwright hier nicht prüfen.
+- `?level=...` übergibt das Level jetzt dem Spieler (`--capture-hand-over`).
+- **Offen:** Ton, Speichern (Spielstände und Einstellungen über Neuladen hinweg),
+  Mission 1 durchspielen.
+
 **M3 (Erstes Bild) – abgenommen am 2026-12-26** (der Inhaber hat auch das Tutorial
 gestartet). Ziel: WebGPU-Backend mit Fixed-Function-Shader; Abnahme: Hauptmenü sichtbar und
 bedienbar.
@@ -56,8 +68,7 @@ OPENW3D_CAPTURE_TOUR="shot=menu*300" renegade.exe --capture-mission M01.mix
 --capture-menu-shot --capture-out <Ordner>`.
 
 **Bekannte Lücken nach M3:**
-- Level sind nur angeschaut, nicht mit Windows verglichen, und noch nicht spielbar geprüft
-  (Maus-Sperre ist M4). Kein Ton (M5), keine Videos.
+- Level sind nur angeschaut, nicht mit Windows verglichen. Kein Ton, keine Videos.
 - "Multiplayer Practice" tut nichts (keine Skirmish-Karte kopiert), "Multiplay Internet/LAN"
   haben keine Funktion (M7); LAN versucht vergeblich, Rundrufe zu senden.
 - "Enhancements" zeigt auch Schalter der Windows-Version (Raytracing, DLSS, ...), die im

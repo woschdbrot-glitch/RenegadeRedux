@@ -488,6 +488,7 @@ if(WIN32)
 endif()
 
 if(EMSCRIPTEN)
+    list(APPEND COMMANDO_SRC web/mouselock.cpp web/mouselock.h)
     # Multiplayer (GameSpy/WOL matchmaking, LAN, client-server network packets) is
     # milestone M7, after the single-player campaign; GameSpy itself does not even
     # compile for this platform (W3D_BUILD_OPTION_GAMESPY, see top-level CMakeLists.txt).

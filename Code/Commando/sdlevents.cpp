@@ -24,15 +24,21 @@
 #include "sdlevents.h"
 #include "sdlkeys.h"
 #include "win.h"
+#include "combat.h"
 #include "dialogcontrol.h"
 #include "dialogmgr.h"
 #include "directinput.h"
+#include "gamemode.h"
 #include "input.h"
 #include "renegadedialogmgr.h"
 #include "wwuiinput.h"
 #include "ww3d.h"
 
 #include <SDL3/SDL.h>
+
+#ifdef __EMSCRIPTEN__
+#include "web/mouselock.h"
+#endif
 
 extern WWUIInputClass *_TheWWUIInput;
 
@@ -90,6 +96,28 @@ static void Update_Text_Input(void)
 	}
 }
 
+// Holds the mouse while playing, so that it can turn without end; the menus have it free.
+static void Update_Mouse_Lock(void)
+{
+	SDL_Window *window = reinterpret_cast<SDL_Window *>(MainWindow);
+	GameModeClass *combat = GameModeManager::Find("Combat");
+	const bool wanted = window != nullptr && GameInFocus && combat != nullptr && combat->Is_Active() &&
+		!CombatManager::Is_Loading_Level() && !Input::Is_Menu_Enabled();
+#ifdef __EMSCRIPTEN__
+	if (Browser_Took_Mouse_Lock(wanted)) {
+		SDL_KeyboardEvent escape = {};
+		escape.scancode = SDL_SCANCODE_ESCAPE;
+		escape.down = true;
+		DirectInput::SDL3_Key_Pressed(&escape);
+		escape.down = false;
+		DirectInput::SDL3_Key_Pressed(&escape);
+	}
+#endif
+	if (window != nullptr && wanted != SDL_GetWindowRelativeMouseMode(window)) {
+		SDL_SetWindowRelativeMouseMode(window, wanted);
+	}
+}
+
 // The window shows the game's picture scaled; the game wants positions in its own pixels.
 static void To_Picture(SDL_WindowID window_id, float &x, float &y)
 {
@@ -106,6 +134,7 @@ static void To_Picture(SDL_WindowID window_id, float &x, float &y)
 void Handle_SDL_Events(void)
 {
 	Update_Text_Input();
+	Update_Mouse_Lock();
 
 	SDL_Event event;
 	while (SDL_PollEvent(&event)) {

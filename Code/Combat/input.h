@@ -276,6 +276,7 @@ public:
 
 	// Menu Mode
 	static	void	Menu_Enable( bool onoff )	{ MenuMode = onoff; }
+	static	bool	Is_Menu_Enabled( void )		{ return MenuMode; }
 
 	// Console Mode
 	static	void	Console_Enable()	{ ConsoleMode = true; Flush_Queue(); }
