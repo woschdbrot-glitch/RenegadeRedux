@@ -46,7 +46,7 @@
 <body>
 <div id="bar"><span id="running">Test</span>
 <a href="?">Hauptmenü</a><select id="level"></select><a href="#" id="toggle">Protokoll</a>
-<a href="#" id="exportSaves">Spielstände herunterladen</a><a href="#" id="importSaves">Spielstände einspielen</a>
+<a href="#" id="hdTextures"></a><a href="#" id="exportSaves">Spielstände herunterladen</a><a href="#" id="importSaves">Spielstände einspielen</a>
 <input id="importInput" type="file" accept=".json" style="display:none"><span id="saveError" class="error"></span></div>
 <div id="panel">
 <p>Ordner mit der eigenen Renegade-Installation auswählen (den Hauptordner des Spiels, in dem auch
@@ -143,35 +143,41 @@ async function copyFileToOpfs(sourceFileHandle, opfsDataDir, name) {
 // Firefox and Safari have no showDirectoryPicker, only a folder upload field (nothing is uploaded,
 // the page just gets to read the files). It returns every file below the folder in one flat list;
 // this offers the ones of one folder the same way a directory handle would.
-function pickFolderWithInput() {
+function pickFilesWithInput() {
 	const input = document.getElementById("folderInput");
 	return new Promise((resolve, reject) => {
-		const asDirectory = (files) => ({
-			entries: async function* () {
-				yield* files.map((file) => [file.name, { getFile: async () => file }]);
-			}
-		});
 		input.oncancel = () => reject(new Error("Kein Ordner ausgewählt."));
 		input.onchange = () => {
 			const files = Array.from(input.files);
-			const folder = (file) => file.webkitRelativePath.replace(/[^/]*$/, "");
-			// The game's own Data folder is the topmost one; without any, take the picked folder itself.
-			const dataFolders = files.map(folder).filter((name) => /(^|\/)data\/$/i.test(name))
-				.sort((a, b) => a.split("/").length - b.split("/").length);
-			const picked = files.length > 0 ? files[0].webkitRelativePath.split("/")[0] + "/" : "";
-			const data = dataFolders.length > 0 ? dataFolders[0] : picked;
-			const main = data.replace(/[^/]*\/$/, "");
 			input.value = "";
-			resolve([data, main, picked].map((name) => asDirectory(files.filter((file) => folder(file) === name))));
+			resolve(files);
 		};
 		input.click();
 	});
 }
 
+const folderOf = (file) => file.webkitRelativePath.replace(/[^/]*$/, "");
+
+async function pickFoldersWithInput() {
+	const files = await pickFilesWithInput();
+	const asDirectory = (files) => ({
+		entries: async function* () {
+			yield* files.map((file) => [file.name, { getFile: async () => file }]);
+		}
+	});
+	// The game's own Data folder is the topmost one; without any, take the picked folder itself.
+	const dataFolders = files.map(folderOf).filter((name) => /(^|\/)data\/$/i.test(name))
+		.sort((a, b) => a.split("/").length - b.split("/").length);
+	const picked = files.length > 0 ? files[0].webkitRelativePath.split("/")[0] + "/" : "";
+	const data = dataFolders.length > 0 ? dataFolders[0] : picked;
+	const main = data.replace(/[^/]*\/$/, "");
+	return [data, main, picked].map((name) => asDirectory(files.filter((file) => folderOf(file) === name)));
+}
+
 // The folders to look for files in.
 async function pickFolders() {
 	if (!window.showDirectoryPicker) {
-		return pickFolderWithInput();
+		return pickFoldersWithInput();
 	}
 	const picked = await window.showDirectoryPicker({ id: "renegade-data", mode: "read" });
 	const data = await findEntryCaseInsensitive(picked, "Data");
@@ -239,22 +245,23 @@ function readBlock(name, file, index) {
 	return bytes;
 }
 
-function addFileReadInPieces(path, name, file) {
+// The part of the file from start on, size bytes long; name is that of the whole file.
+function addFileReadInPieces(path, name, file, start = 0, size = file.size) {
 	Module.FS.writeFile(path, new Uint8Array(0));
 	const node = Module.FS.lookupPath(path).node;
-	node.usedBytes = file.size;
+	node.usedBytes = size;
 	node.stream_ops = {
 		llseek: node.stream_ops.llseek,
 		read: (stream, buffer, offset, length, position) => {
-			const end = Math.min(position + length, file.size);
-			let at = position;
+			const end = start + Math.min(position + length, size);
+			let at = start + position;
 			while (at < end) {
 				const block = readBlock(name, file, Math.floor(at / BLOCK_SIZE));
 				const piece = block.subarray(at % BLOCK_SIZE, at % BLOCK_SIZE + end - at);
-				buffer.set(piece, offset + at - position);
+				buffer.set(piece, offset + at - start - position);
 				at += piece.length;
 			}
-			return Math.max(at - position, 0);
+			return Math.max(at - start - position, 0);
 		},
 	};
 }
@@ -276,6 +283,126 @@ async function populateEngineFilesystem() {
 		Module.FS.writeFile((FONT_FILES.includes(name) ? "" : "Data/") + name, new Uint8Array(buffer));
 	}
 }
+
+// The high resolution textures that the setup of the Windows version makes from the player's own files (Data/HD,
+// setup/hd/make_hd.py). In OPFS they are one big file, since opening more than a thousand takes long, and a list of
+// what lies where: { "name.dds": [start, size] }.
+async function getHdDir(create) {
+	return (await navigator.storage.getDirectory()).getDirectoryHandle("HD", { create: !!create });
+}
+
+async function getHdList() {
+	try {
+		return JSON.parse(await (await (await (await getHdDir(false)).getFileHandle("list.json")).getFile()).text());
+	} catch (e) {
+		return null;		// none there, or copying them was broken off
+	}
+}
+
+async function removeHdTextures() {
+	await (await navigator.storage.getDirectory()).removeEntry("HD", { recursive: true }).catch((e) => {
+		if (e.name !== "NotFoundError") {
+			throw e;
+		}
+	});
+}
+
+// The .dds files of the folder HD somewhere below the picked one, or of the picked one itself.
+async function pickHdFiles() {
+	const isTexture = (name) => /\.dds$/i.test(name);
+	if (!window.showDirectoryPicker) {
+		const files = (await pickFilesWithInput()).filter((file) => isTexture(file.name));
+		const folders = files.map(folderOf);
+		const folder = folders.find((name) => /(^|\/)hd\/$/i.test(name));
+		return files.filter((file) => folder ? folderOf(file) === folder : folderOf(file).split("/").length === 2);
+	}
+	let dir = await window.showDirectoryPicker({ id: "renegade-hd", mode: "read" });
+	for (const name of ["Data", "HD"]) {
+		const below = await findEntryCaseInsensitive(dir, name);
+		dir = below && below.kind === "directory" ? below : dir;
+	}
+	const files = [];
+	for await (const [name, handle] of dir.entries()) {
+		if (handle.kind === "file" && isTexture(name)) {
+			files.push(await handle.getFile());
+		}
+	}
+	return files;
+}
+
+async function copyHdTexturesToOpfs(files, progress) {
+	await removeHdTextures();
+	const dir = await getHdDir(true);
+	const list = {};
+	let at = 0;
+	const writable = await (await dir.getFileHandle("textures.bin", { create: true })).createWritable();
+	try {
+		for (const file of files) {
+			await writable.write(file);
+			list[file.name.toLowerCase()] = [at, file.size];
+			at += file.size;
+			progress(Object.keys(list).length, at);
+		}
+		await writable.close();
+	} catch (e) {
+		await writable.abort().catch(() => {});
+		await removeHdTextures().catch(() => {});
+		throw e;
+	}
+	const listFile = await (await dir.getFileHandle("list.json", { create: true })).createWritable();
+	await listFile.write(JSON.stringify(list));
+	await listFile.close();
+}
+
+async function addHdTextures() {
+	const list = await getHdList();
+	if (!list) {
+		return;
+	}
+	const file = await (await (await getHdDir(false)).getFileHandle("textures.bin")).getFile();
+	Module.FS.mkdirTree("Data/HD");
+	for (const name in list) {
+		addFileReadInPieces("Data/HD/" + name, "HD", file, list[name][0], list[name][1]);
+	}
+	logLine("HD-Texturen: " + Object.keys(list).length + " (" + (file.size / (1024 * 1024)).toFixed(0) + " MB).");
+}
+
+const hdEl = document.getElementById("hdTextures");
+async function showHdLink() {
+	hdEl.textContent = await getHdList() ? "HD-Texturen entfernen" : "HD-Texturen hinzufügen";
+}
+showHdLink();
+hdEl.onclick = async (e) => {
+	e.preventDefault();
+	try {
+		if (await getHdList()) {
+			if (!confirm("HD-Texturen aus dem Browser-Speicher löschen? Die Dateien auf der Festplatte bleiben. Die Seite lädt danach neu.")) {
+				return;
+			}
+			await saveChanges();
+			await removeHdTextures();
+		} else {
+			const files = await pickHdFiles();
+			if (files.length === 0) {
+				throw new Error("In diesem Ordner sind keine HD-Texturen (.dds). Gesucht wird der Ordner HD, in dem sie liegen.");
+			}
+			await copyHdTexturesToOpfs(files, (count, bytes) => {
+				hdEl.textContent = "HD-Texturen: " + count + " von " + files.length + ", " + (bytes / (1024 * 1024)).toFixed(0) + " MB";
+			});
+			await saveChanges();
+			if (!confirm("Die HD-Texturen sind im Browser-Speicher. Sie erscheinen, wenn die Seite neu lädt. Jetzt neu laden?")) {
+				await showHdLink();
+				return;
+			}
+		}
+		location.reload();
+	} catch (error) {
+		await showHdLink();
+		if (error.name !== "AbortError") {
+			alert("HD-Texturen: " + error.message);
+		}
+	}
+};
 
 // Savegames and settings. The engine writes them into its virtual filesystem, which is gone when the page
 // closes, so copy them into OPFS as they change and back before the engine starts.
@@ -551,6 +678,7 @@ async function startEngine() {
 	logLine("Starte Engine...");
 	Module.preinitializedWebGPUDevice = await getGraphicsDevice();
 	await populateEngineFilesystem();
+	await addHdTextures();
 	await restoreSavedFiles();
 	logLine("Dateien bereit, rufe main() auf.");
 	showPanel(false);

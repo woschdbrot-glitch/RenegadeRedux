@@ -101,6 +101,9 @@ void Device::SetTextureName(RhiBaseTexture *texture, const char *name)
 	named.WaterMirror = named.Water && has("bump");
 	named.Sky = lower.compare(0, 10, "cloudlayer") == 0 ? 1 : lower.compare(0, 4, "sun.") == 0 ? 2 : 0;
 	named.Halo = has("halo") || has("flare") || has("flar0");
+	if (named.Tree == 0) {			// (Tree_Coverage reads leaves)
+		named.Drop_Cpu_Copy();		// the name comes when the picture is complete
+	}
 }
 
 // Layouts, also needed by the pipelines of the particles.

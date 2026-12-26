@@ -219,11 +219,29 @@ Texture::Texture(Device *device, UINT width, UINT height, UINT levels, DWORD usa
 	if (Is_Render_Target()) {
 		Dev->Create_Image(Gpu, WGPUTextureFormat_BGRA8Unorm, Width, Height, Levels, TARGET_USAGE);
 	} else {
-		CpuLevels.resize(Levels);
-		for (UINT level = 0; level < Levels; ++level) {
-			const D3DSURFACE_DESC &d = LevelSurfaces[level]->Desc;
-			CpuLevels[level].assign(Get_Level_Size(Format, d.Width, d.Height), 0);
-		}
+		Allocate_Cpu_Levels();
+	}
+}
+
+void Texture::Allocate_Cpu_Levels(void)
+{
+	Dropped = false;
+	CpuLevels.resize(Levels);
+	for (UINT level = 0; level < Levels; ++level) {
+		const D3DSURFACE_DESC &d = LevelSurfaces[level]->Desc;
+		CpuLevels[level].assign(Get_Level_Size(Format, d.Width, d.Height), 0);
+	}
+}
+
+void Texture::Drop_Cpu_Copy(void)
+{
+	const size_t BIG = 256 * 1024;
+	if (Is_Render_Target() || CpuLevels.empty() || OpenLocks != 0 || !Get_Format_Info(Format).Compressed || CpuLevels[0].size() < BIG) {
+		return;
+	}
+	if (Prepare_For_Sampling() != nullptr) {
+		std::vector<std::vector<uint8_t>>().swap(CpuLevels);
+		Dropped = true;
 	}
 }
 
@@ -271,6 +289,7 @@ HRESULT Texture::LockRect(UINT level, D3DLOCKED_RECT *locked, const RECT *rect, 
 	if (!Get_Level_Image(level, image)) {
 		return D3DERR_INVALIDCALL;
 	}
+	++OpenLocks;
 	locked->pBits = image.Bits + Lock_Offset(Format, image.Pitch, rect);
 	locked->Pitch = INT(image.Pitch);
 	return D3D_OK;
@@ -281,14 +300,19 @@ HRESULT Texture::UnlockRect(UINT level)
 	if (level >= Levels) {
 		return D3DERR_INVALIDCALL;
 	}
+	--OpenLocks;
 	Dirty = true;
 	return D3D_OK;
 }
 
 bool Texture::Get_Level_Image(UINT level, CpuImage &out)
 {
-	if (level >= Levels || CpuLevels.empty()) {
+	if (level >= Levels || (CpuLevels.empty() && !Dropped)) {
 		return false;
+	}
+	if (Dropped) {
+		Log("texture %s is used by the processor again, its picture is gone\n", Name.c_str());
+		Allocate_Cpu_Levels();
 	}
 	const D3DSURFACE_DESC &d = LevelSurfaces[level]->Desc;
 	out = { Format, d.Width, d.Height, Get_Pitch(Format, d.Width), CpuLevels[level].data() };

@@ -36,7 +36,7 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   beides 763 Bilder/s. In Chromium zählt die Messung dabei nicht zuverlässig (Bilder stauen sich vor der Grafikkarte).
   Auf schwächeren Karten nicht gemessen.
 - Das Optionsmenü graut aus, was der jeweilige Renderer nicht kann (`Rhi_Supports_*`). Noch ohne Wirkung, aber wählbar:
-  HD textures, Headphone 3D audio, Room reverb.
+  Headphone 3D audio, Room reverb.
 - Punkte 1 bis 3 vom Inhaber in Firefox bestätigt.
 - **Erledigt, Punkt 4: Sonnenschatten und Kontaktschatten** (vom Inhaber am 2026-12-26 bestätigt). Schalter "Sun shadows" und
   "Ambient occlusion" (dieselben Einstellungen wie `RayTracedShadows`/`RayTracedAO`, Vorgabe aus, wirken sofort). Aufbau siehe
@@ -116,7 +116,21 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
     - Nicht geprüft: die Färbung durch Explosionsblitze (sie kommen laut Log an, im Standbild überdeckt sie der Feuerball), schwächere Karten.
   - Punkt 5 ist damit gebaut.
 - Vorgemerkt auf seinen Wunsch: die Schatten in einem späteren Schritt noch einmal verschönern (was genau, dann mit ihm klären).
-- Offen: Punkte 6 und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
+- **Punkt 6, HD-Texturen** (2026-12-26) gebaut und geprüft (Bestätigung des Inhabers steht aus). Dieselben Dateien wie unter Windows,
+  vom Spieler selbst erzeugt (`setup/hd/make_hd.py`, dort `Data/HD`). In der Leiste der Seite: "HD-Texturen hinzufügen" kopiert sie
+  als ein Paket in den Browser-Speicher (OPFS, Ordner `HD`), "HD-Texturen entfernen" löscht sie dort wieder; Schalter "HD textures" im Spiel
+  (Vorgabe an, ohne Paket wirkungslos, wirkt nach Neuladen). Gelesen wird stückweise nach Bedarf (`addFileReadInPieces`).
+  - Große komprimierte Texturen gehen sofort zur Grafikkarte, die Kopie im Speicher der Engine wird frei (`Texture::Drop_Cpu_Copy`),
+    auch ohne HD-Paket. Speicher der Engine mit HD und allen Effekten: 107 bis 223 MB je Mission.
+  - Auf dem Entwicklungsrechner erzeugt nach `E:\Projekte\WebRenegade\hdgen\game\Data\HD` (1239 Texturen, 632 MB, keine 15 Minuten auf
+    einer RTX 5080). Nicht einchecken, nicht hochladen.
+  - Geprüft: M01 mit HD gegen Windows mit HD 0,4 bis 0,5 % der Pixel über 8/255 (Chromium); Firefox M01; alle Missionen mit HD und allen
+    Effekten (Chromium), keine Fehler; Hinzufügen, falscher Ordner, Entfernen in beiden Browsern; ohne HD unverändert. Bildrate Firefox
+    2560x1348, Tutorial: ohne 816/792, mit 809/787 Bilder/s, Ladezeit etwa gleich.
+  - Nicht geprüft: Ruckler beim Nachladen im Spiel, Karten mit wenig Speicher oder ohne BC-Kompression, der Ordnerdialog von Chrome und
+    Edge (`showDirectoryPicker`, lässt sich nicht automatisch bedienen).
+  - Materialkarten (`HD/materials`) nutzt nur das Raytracing der Windows-Version; sie kommen erst mit den Reflexionen (Punkt 7).
+- Offen: Punkte 6 (nur noch Materialkarten) und 7 (HD-Texturen; Nebel, Reflexionen, Upscaling).
 
 **M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
 Mission 1 von Anfang bis Ende im Browser.

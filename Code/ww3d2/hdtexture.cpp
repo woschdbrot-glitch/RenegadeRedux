@@ -37,7 +37,7 @@ namespace
 
 	Setting EnabledSetting = Setting::DEFAULT;
 	unsigned MaxSize = 2048;
-	std::string Directory = "Data\\HD";
+	std::string Directory = "Data/HD";		// (forward slashes: a separator in the browser too)
 	bool LogLoads = false;
 	bool ConfigRead = false;
 	bool CaptureMode = false;		// --capture-map: regression captures compare against the original textures
@@ -216,7 +216,7 @@ bool HDTextures::Find(const char* texture_name, std::string* path)
 	// Lightmaps ("name+\N.tga") and anything else not in the pack keep the original.
 	if (Index.find(stem) == Index.end()) return false;
 	if (path) {
-		*path = Directory + "\\" + stem + ".dds";
+		*path = Directory + "/" + stem + ".dds";
 		if (LogLoads && LoggedLoads.fetch_add(1) < 4000) {
 			Log(("HD texture: " + std::string(texture_name) + " -> " + *path).c_str());
 		}
@@ -228,7 +228,7 @@ bool HDTextures::Find(const char* texture_name, std::string* path)
 static void Load_Materials()
 {
 	Read_Environment();
-	const std::string path = Directory + "\\materials\\materials.txt";
+	const std::string path = Directory + "/materials/materials.txt";
 	FILE* f = fopen(path.c_str(), "r");
 	if (!f) return;
 	char line[1024];

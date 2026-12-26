@@ -133,6 +133,9 @@ public:
 	bool Is_Render_Target(void) const { return (Usage & D3DUSAGE_RENDERTARGET) != 0; }
 	bool Get_Level_Image(UINT level, CpuImage &out);
 	void Mark_Dirty(void) { Dirty = true; }
+	// Hands a loaded picture to the graphics card and frees the copy in the engine's memory, which is scarce in the
+	// browser and would not hold high resolution textures. Only big compressed ones: nothing reads or changes those later.
+	void Drop_Cpu_Copy(void);
 	// Brings the GPU copy up to date and returns it; null if there is none.
 	GpuImage *Prepare_For_Sampling(void);
 
@@ -152,10 +155,13 @@ public:
 
 private:
 	~Texture();
+	void Allocate_Cpu_Levels(void);
 
 	Device *Dev;
 	std::atomic<ULONG> Refs{1};
 	std::vector<std::vector<uint8_t>> CpuLevels;
+	int OpenLocks = 0;
+	bool Dropped = false;		// CpuLevels is empty, see Drop_Cpu_Copy
 	std::vector<Surface *> LevelSurfaces;
 	bool Dirty = true;
 	DWORD LOD = 0;
