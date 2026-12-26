@@ -38,7 +38,7 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
 - Das Optionsmenü graut aus, was der jeweilige Renderer nicht kann (`Rhi_Supports_*`). Noch ohne Wirkung, aber wählbar:
   HD textures, Headphone 3D audio, Room reverb.
 - Punkte 1 bis 3 vom Inhaber in Firefox bestätigt.
-- **Gebaut und geprüft, Punkt 4: Sonnenschatten und Kontaktschatten** (Bestätigung des Inhabers steht aus). Schalter "Sun shadows" und
+- **Erledigt, Punkt 4: Sonnenschatten und Kontaktschatten** (vom Inhaber am 2026-12-26 bestätigt). Schalter "Sun shadows" und
   "Ambient occlusion" (dieselben Einstellungen wie `RayTracedShadows`/`RayTracedAO`, Vorgabe aus, wirken sofort). Aufbau siehe
   Kopf von `rhi/webgpu/wg_shadows.cpp`: 3 Schattenkarten zu 2048² je für Level und Bewegliches, SSAO in halber Auflösung, beides nach
   der undurchsichtigen Welt aufmultipliziert. Die Schatten des Levels selbst stecken schon in seinen Farben; dazu kommen
@@ -50,6 +50,8 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   - Bildrate wie oben gemessen (neuer Lauf, 2560x1372): ohne Effekte 744, Kantenglättung 729, dazu Sonnenschatten 539,
     dazu Kontaktschatten 578, dazu beide 463 Bilder/s (2,16 statt 1,37 ms je Bild).
   - Nicht geprüft: Flimmern der Schattenkanten in Bewegung (nur Standbilder), schwächere Grafikkarten.
+- **Pause auf Wunsch des Inhabers; weiter geht es mit Punkt 5.**
+- Vorgemerkt auf seinen Wunsch: die Schatten in einem späteren Schritt noch einmal verschönern (was genau, dann mit ihm klären).
 - Offen: Punkte 5 bis 7 (Wasser, Partikel, Wetter, Gras, Bäume; HD-Texturen; Nebel, Reflexionen, Upscaling).
 
 **M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
