@@ -580,6 +580,8 @@ if(W3D_CLIENT) # Full game client
         target_link_options(renegade PRIVATE
             "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html"
             "-sEXPORTED_RUNTIME_METHODS=FS,callMain"
+            # Everything shell.html sets on Module; postMainLoop is not in the default list.
+            "-sINCOMING_MODULE_JS_API=canvas,noInitialRun,onAbort,onExit,onRuntimeInitialized,postMainLoop,print,printErr"
             "-sALLOW_MEMORY_GROWTH=1"
             # Generous but still well under wasm32's 4 GB ceiling (see CLAUDE.md); M2's data
             # set (Always.dat/.dbs/Always2.dat/one mission mix) measures around 630 MB.

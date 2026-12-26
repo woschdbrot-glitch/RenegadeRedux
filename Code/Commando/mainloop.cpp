@@ -78,6 +78,10 @@
 #include "wwdialog.h"
 #include "directinput.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 
 /*
 **
@@ -290,6 +294,25 @@ void _Game_Main_Loop_Loop(void)
 	}
 }
 
+#ifdef __EMSCRIPTEN__
+/*
+** A browser tab only draws, takes input and stays responsive while no code runs in it, so the browser
+** calls the game once a frame instead of the game looping.
+*/
+static void Browser_Frame(void)
+{
+	if (RunMainLoop) {
+		_Game_Main_Loop_Loop();
+		return;
+	}
+
+	// main() never gets to its end (see Game_Main_Loop), so finish here.
+	emscripten_cancel_main_loop();
+	Game_Shutdown();
+	emscripten_force_exit(ExitCode);
+}
+#endif
+
 /*
 ** MAIN GAME LOOP
 */
@@ -301,6 +324,11 @@ int Game_Main_Loop(void)
 
 	// Only run main loop if the init is succesful!
 	if (Game_Init()) {
+#ifdef __EMSCRIPTEN__
+		// Does not return: leaves main() here, but keeps everything on its stack alive.
+		emscripten_set_main_loop(Browser_Frame, 0, true);
+#endif
+
 		while ( RunMainLoop ) {
 			_Game_Main_Loop_Loop();
 		}

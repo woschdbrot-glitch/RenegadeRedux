@@ -42,6 +42,7 @@ in den privaten Browser-Speicher (OPFS) kopiert, danach versucht die Engine ein
 Level zu laden (noch ohne Bild).</p>
 <button id="picker" style="display:none">Ordner auswählen&hellip;</button>
 <input id="folderInput" type="file" webkitdirectory style="display:none">
+<p id="running"></p>
 <pre id="status">Lädt&hellip;</pre>
 
 <script>
@@ -210,8 +211,38 @@ async function main() {
 	};
 }
 
+// There is no picture yet, so show that the engine is running: frames in the last second, and in total.
+const runningEl = document.getElementById("running");
+let frameCount = 0;
+let shownFrameCount = 0;
+let shownTime = 0;
+function countFrame() {
+	frameCount++;
+	const now = performance.now();
+	if (now - shownTime >= 1000) {
+		const rate = shownTime ? Math.round((frameCount - shownFrameCount) * 1000 / (now - shownTime)) : 0;
+		runningEl.textContent = "Engine läuft: " + rate + " Bilder pro Sekunde, " + frameCount + " insgesamt.";
+		shownTime = now;
+		shownFrameCount = frameCount;
+	}
+}
+
+// Errors after main() has handed over to the browser arrive here instead of in startEngine().
+let stopped = false;
+function engineStopped(text) {
+	if (!stopped) {
+		stopped = true;
+		runningEl.textContent = "Engine angehalten nach " + frameCount + " Bildern.";
+		logError(text);
+	}
+}
+window.addEventListener("error", (e) => engineStopped("Fehler in der Engine: " + e.message + "\n" + ((e.error && e.error.stack) || "")));
+window.addEventListener("unhandledrejection", (e) => engineStopped("Fehler: " + e.reason));
+
 var Module = {
 	noInitialRun: true,
+	postMainLoop: countFrame,
+	onExit: (code) => engineStopped("Engine beendet (Code " + code + ")."),
 	print: logLine,
 	printErr: logLine,
 	onRuntimeInitialized: main,

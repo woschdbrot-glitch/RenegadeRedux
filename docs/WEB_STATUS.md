@@ -84,12 +84,26 @@ unverändert über den echten Code):
    Achtung: Emscripten verkleinert die fertige `renegade.html`; Tests, die
    Text darin ersetzen, müssen die verkleinerte Fassung treffen.
 
+7. **Tab friert nicht mehr ein (2026-12-26).** Entscheidung Worker oder
+   Asyncify: vorerst keins von beiden. Der Browser ruft die Engine einmal pro
+   Bild auf (`Browser_Frame` in `Code/Commando/mainloop.cpp`,
+   `emscripten_set_main_loop`). Grund: Auch in einem Worker zeigt WebGPU ein
+   Bild erst, wenn der Code die Kontrolle abgibt, der Umbau ist also ohnehin
+   nötig. Gemessen im Hauptmenü ohne Grafik (Firefox 162, Chromium): 165 Bilder
+   pro Sekunde (Monitortakt), Antwortzeit der Seite im Mittel 1 ms, höchstens
+   4 ms. Mit M3 (echte Grafik) und beim Laden von Leveln neu messen; ein Worker
+   bleibt dann möglich. Die Seite zeigt "Engine läuft: ... Bilder pro Sekunde".
+8. **Textzahlen stimmen mit Windows überein:** 3817 / 3720 / 3640 / 0 Texte
+   (en/de/fr/es), genau wie in `_logfile.txt` der Windows-Version. Die 11654
+   unter Punkt 3 waren eine Folge des Textfehlers aus Punkt 4.
+
 **Nächste Schritte für M2:**
 
-- Die Hauptschleife gibt den Browser nie frei: Sobald das Menü läuft, reagiert
-  der Tab nicht mehr, und auch die Textausgabe auf der Seite bleibt stehen.
-  Das ist kein Absturz. Entscheidung Worker oder Asyncify (CLAUDE.md) steht an.
 - Ein Level laden (Abnahme von M2), am Menü vorbei, da es noch kein Bild gibt.
+  Zu klären: Das Laden läuft in einem eigenen Thread
+  (`CombatManager::Load_Level_Threaded`), und `Load_Level` wartet in einer
+  Schleife darauf. Der Web-Build hat keine Threads (kein `-pthread`), das würde
+  nach Lage des Codes nie fertig. Auch der Textur-Lader benutzt Threads.
 
 **Zum Debuggen eingebaut, noch im Code:** `--emit-symbol-map` im Web-Link
 (erzeugt `renegade.html.symbols`, übersetzt die kryptischen
