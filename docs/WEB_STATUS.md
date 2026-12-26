@@ -20,8 +20,8 @@ Ordnerauswahl im Browser, Kopie in OPFS, Zugriff aus einem Worker; Abnahme ist,
 dass die Engine die MIX-Archive des Inhabers liest und ein Level ohne Bild
 lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
 
-**M3 (Erstes Bild) – gebaut und geprüft am 2026-12-26, Abnahme durch den Inhaber steht
-aus.** Ziel: WebGPU-Backend mit Fixed-Function-Shader; Abnahme: Hauptmenü sichtbar und
+**M3 (Erstes Bild) – abgenommen am 2026-12-26** (der Inhaber hat auch das Tutorial
+gestartet). Ziel: WebGPU-Backend mit Fixed-Function-Shader; Abnahme: Hauptmenü sichtbar und
 bedienbar.
 
 ### M3: Fortschritt (2026-12-26)
