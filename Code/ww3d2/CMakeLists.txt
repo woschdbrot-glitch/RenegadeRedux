@@ -263,6 +263,8 @@ if(EMSCRIPTEN)
             rhi/webgpu/wg_particles.cpp
             rhi/webgpu/wg_plant_shaders.h
             rhi/webgpu/wg_resources.cpp
+            rhi/webgpu/wg_reflections.cpp
+            rhi/webgpu/wg_reflections_shader.h
             rhi/webgpu/wg_scene.cpp
             rhi/webgpu/wg_scene_shaders.h
             rhi/webgpu/wg_shaders.h

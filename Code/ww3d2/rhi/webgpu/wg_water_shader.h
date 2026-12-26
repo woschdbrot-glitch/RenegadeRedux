@@ -93,6 +93,8 @@ fn sky_towards(direction : vec3f, otherwise : vec3f) -> vec3f {
 	return otherwise;
 }
 
+var<private> mirrored_after : f32;		// how far away it was (m)
+
 // Follows a ray over the picture. Result: the colour it meets, and how much to trust it.
 fn mirrored(origin : vec3f, direction : vec3f, noise : f32) -> vec4f {
 	var before = 0.0;
@@ -113,6 +115,7 @@ fn mirrored(origin : vec3f, direction : vec3f, noise : f32) -> vec4f {
 				if (there.z > distance_of(depth_at(there.xy))) { far = middle; } else { near = middle; }
 			}
 			let hit = on_picture(vec4f(origin + direction * far, 1.0)).xy;
+			mirrored_after = far;
 			let border = min(min(hit.x, 1.0 - hit.x) * 12.0, min(hit.y, 1.0 - hit.y) * 12.0);
 			return vec4f(behind_at(hit), clamp(border, 0.0, 1.0));
 		}

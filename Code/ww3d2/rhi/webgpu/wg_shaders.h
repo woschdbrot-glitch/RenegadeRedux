@@ -68,7 +68,7 @@ struct Draw {
 	lights : array<Light, 4>,
 	border_color : array<vec4f, 2>,
 	sampler_misc : vec4f,	// mip level bias of both stages
-	soft : vec4f,			// distance over which particles fade (m), kind: 1 fades by alpha, 2 by colour; water: 3 surface, 4 layer that adds to it, 5 see-through surface; 1: a pool, still; or 6 the sun's disc, what clouds leave of it; w: 1 rain leaves it as it is
+	soft : vec4f,			// distance over which particles fade (m), kind: 1 fades by alpha, 2 by colour; water: 3 surface, 4 layer that adds to it, 5 see-through surface; 1: a pool, still; or 6 the sun's disc, what clouds leave of it; w: what it is made of (Surface_Mark)
 	mark : vec4f,			// for SceneMarks: the sun among the lights (-1: none), kind of surface, share of the sun if prelit, occlusion
 }
 
@@ -431,7 +431,7 @@ struct Marked { @location(0) color : vec4f, @location(1) mark : vec4f }
 @fragment fn fragment_marked(in : VertexOut) -> Marked {
 	let through_fog = select(1.0, fog_factor(in.view_position), d.ps_flags.y != 0);
 	let sun = select(clamp(in.sun, 0.0, 1.0), d.mark.z, d.mark.y < 0.75);
-	return Marked(shade(in), vec4f(sun * through_fog, d.mark.w * through_fog, d.mark.y, 1.0 - d.soft.w));
+	return Marked(shade(in), vec4f(sun * through_fog, d.mark.w * through_fog, d.mark.y, d.soft.w));
 }
 )wgsl";
 

@@ -48,13 +48,14 @@ bool Device::Ensure_Scene_Targets(void)
 	const bool hdr = Rhi_Get_Enhancement(RhiEnhancement::HDR);
 	const WGPUTextureFormat format = hdr ? WGPUTextureFormat_RGBA16Float : back->Format;
 	const unsigned samples = Rhi_Get_Enhancement(RhiEnhancement::ANTIALIASING) ? ANTIALIASING_SAMPLES : 1;
+	const bool reflections = Rhi_Get_Enhancement(RhiEnhancement::REFLECTIONS);
 	const bool fog = Rhi_Get_Enhancement(RhiEnhancement::VOLUMETRIC_FOG);
-	const bool marks = Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) || Rhi_Get_Enhancement(RhiEnhancement::WEATHER) || fog;
+	const bool marks = Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) || Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) || Rhi_Get_Enhancement(RhiEnhancement::WEATHER) || fog || reflections;
 	const bool soft = Rhi_Get_Enhancement(RhiEnhancement::SOFT_PARTICLES) || fog;		// these read the depth
 	const bool water = Rhi_Get_Enhancement(RhiEnhancement::WATER);
 	const bool weather = Rhi_Get_Enhancement(RhiEnhancement::WEATHER);
 	const bool plants = Rhi_Get_Enhancement(RhiEnhancement::GRASS);
-	const bool behind = water || weather;		// they look at the picture drawn so far
+	const bool behind = water || weather || reflections;		// they look at the picture drawn so far
 	if (samples == 1 && !hdr && !marks && !soft && !behind && !plants) {
 		Destroy_Scene_Targets();
 		return false;
@@ -89,6 +90,7 @@ void Device::Destroy_Scene_Targets(void)
 	Destroy_Image(SceneMarks);
 	Destroy_Particle_Targets();
 	Destroy_Water_Targets();
+	Destroy_Reflection_Targets();
 	for (int i = 0; i < BLOOM_LEVELS; ++i) {
 		Destroy_Image(BloomDown[i]);
 		Destroy_Image(BloomUp[i]);

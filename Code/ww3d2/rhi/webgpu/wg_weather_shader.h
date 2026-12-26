@@ -369,22 +369,6 @@ fn ground(p : vec2i, sample : i32) -> vec4f {
 	return vec4f(max(color - before * keep, vec3f(0.0)), keep);
 }
 
-// Pixels whose samples belong to different surfaces are done sample by sample.
-fn mixed_pixel(p : vec2i) -> bool {
-	if (SAMPLES == 1) {
-		return false;
-	}
-	let marks = textureLoad(marks_image, p, 0);
-	let first = view_distance(textureLoad(depth_image, p, 0));
-	for (var i = 1; i < SAMPLES; i++) {
-		if (any(abs(textureLoad(marks_image, p, i) - marks) > vec4f(0.02)) ||
-			abs(view_distance(textureLoad(depth_image, p, i)) - first) > 0.02 + first * 0.02) {
-			return true;
-		}
-	}
-	return false;
-}
-
 @fragment fn ground_pixels(@builtin(position) position : vec4f) -> @location(0) vec4f {
 	let p = vec2i(position.xy);
 	if (mixed_pixel(p)) { discard; }

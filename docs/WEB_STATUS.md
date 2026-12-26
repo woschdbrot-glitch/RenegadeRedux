@@ -143,7 +143,22 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   - Bildrate Firefox 2560x1348, Tutorial, RTX 5080, ein Lauf: aus 1154, Low 814, Medium 730, High 725 (rund 0,5 ms je Bild, mit den Schattenkarten).
   - Nicht geprüft: schwächere Karten, Explosionsblitze im Nebel, Flimmern in Bewegung. Deutlich abgegrenzte Lichtbahnen waren in den
     geprüften Ansichten nicht zu sehen, auch unter Windows nicht; der Nebel wirkt vor allem als Dunst, heller zur Sonne hin.
-- Offen: Punkte 6 (nur noch Materialkarten) und 7 (Reflexionen, Upscaling).
+- **Punkt 7, Reflexionen** (2026-12-26) gebaut und geprüft (Bestätigung des Inhabers steht aus). `wg_reflections.cpp`,
+  `wg_reflections_shader.h`; Schalter "Reflections" (Einstellung `RayTracedReflections`, Vorgabe aus, wirkt nach Neuladen), Prüfbild
+  `OPENW3D_REFLECTION_DEBUG=1`. Auf Metall, glatten Böden und Glas, erkannt am Namen der Textur; Wörter und Stärken wie in der
+  Windows-Version (`rt_reflect.comp`). Wasser und Pfützen haben ihre eigenen Spiegelungen.
+  - Gesucht wird im fertigen Bild, halbe Größe. Was nicht im Bild ist, fehlt (unter Windows ist es da). Rauch, Feuer und anderes
+    Durchsichtiges spiegelt sich nicht.
+  - Die Oberfläche steht in `a` von `SceneMarks` (`Surface_Mark`).
+  - **Materialkarten werden nicht benutzt.** Auch die Windows-Version nimmt sie nur mit `OPENW3D_RT_MATERIALS=1`, ohne Menüpunkt, weil die
+    meisten Böden damit zu matt für Spiegelungen werden. Die Browser-Seite kopiert `HD/materials` daher nicht.
+  - Geprüft gegen Windows (`--rt-reflections on`), Anteil des Bildes, den der Effekt ändert, Windows / Browser: M08 Blick auf die Konsolen
+    9,3 / 5,1 %, M08 Nord 2,6 / 1,5 %; M11 Ost (Felsen, Umgebung außerhalb des Bildes) 2,4 / 0,2 %; im Tutorial beide 0.
+    Aus: M01 0,3 bis 0,4 % wie zuvor. Alle 13 Missionen mit allen Effekten (Chromium), M08 und M11 in Firefox ohne Fehler;
+    Umschalten im Menü (Firefox); Windows-Bau, 7 Tests.
+  - Bildrate Firefox 2560x1348, M08, RTX 5080, ein Lauf: allein 1105 zu 856, mit allen Effekten 407 zu 350 (0,3 bis 0,4 ms je Bild).
+  - Nicht geprüft: schwächere Karten, Flimmern in Bewegung.
+- Offen: Punkt 7 (nur noch zeitliches Upscaling).
 
 **M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
 Mission 1 von Anfang bis Ende im Browser.

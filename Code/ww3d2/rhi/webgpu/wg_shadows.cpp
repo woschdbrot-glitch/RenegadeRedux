@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -118,7 +119,7 @@ void Device::SetWorldCamera(const D3DMATRIX &view, const D3DMATRIX &projection)
 	WorldProjection = projection;
 	const bool perspective = std::fabs(projection._34) == 1.0f && projection._43 != 0.0f && projection._11 != 0.0f && projection._22 != 0.0f;
 	WorldCameraKnown = InScene && perspective;
-	if (!InScene || !perspective || SceneMarks.Texture == nullptr || (!Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) && !Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) && !Rhi_Get_Enhancement(RhiEnhancement::WEATHER) && !Rhi_Get_Enhancement(RhiEnhancement::VOLUMETRIC_FOG))) {
+	if (!InScene || !perspective || SceneMarks.Texture == nullptr || (!Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS) && !Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION) && !Rhi_Get_Enhancement(RhiEnhancement::WEATHER) && !Rhi_Get_Enhancement(RhiEnhancement::VOLUMETRIC_FOG) && !Rhi_Get_Enhancement(RhiEnhancement::REFLECTIONS))) {
 		return;
 	}
 	if (Pass != nullptr) {
@@ -803,8 +804,9 @@ void Device::Shade_World(void)
 	}
 	const bool occlusion = Rhi_Get_Enhancement(RhiEnhancement::AMBIENT_OCCLUSION);
 	const bool weather = Weather_On_Ground();
+	const bool reflections = Rhi_Get_Enhancement(RhiEnhancement::REFLECTIONS);
 	const bool shadows = SunValid && Rhi_Get_Enhancement(RhiEnhancement::SUN_SHADOWS);		// or the maps are only for the fog
-	if ((!shadows && !occlusion && !weather) || !Create_Shading_Layouts() || !Create_Shadow_Maps(1) || !Prepare_Shading_Groups(occlusion)) {
+	if ((!shadows && !occlusion && !weather && !reflections) || !Create_Shading_Layouts() || !Create_Shadow_Maps(1) || !Prepare_Shading_Groups(occlusion)) {
 		return;
 	}
 	if (Encoder == nullptr) {
@@ -834,6 +836,8 @@ void Device::Shade_World(void)
 	memcpy(c.Size, size, sizeof(size));
 	c.Params[0] = OCCLUSION_RADIUS;
 	c.Params[1] = CASCADE_FAR[CASCADES - 1];
+	static const bool debug = getenv("OPENW3D_REFLECTION_DEBUG") != nullptr;		// 1: only what is mirrored
+	c.Params[3] = debug ? 1.0f : 0.0f;
 	wgpuQueueWriteBuffer(Queue, ShadingBuffer, 0, &c, sizeof(c));
 
 	if (occlusion) {
@@ -848,6 +852,9 @@ void Device::Shade_World(void)
 	}
 	if (weather) {
 		Draw_Weather_On_Ground();
+	}
+	if (reflections) {
+		Draw_Reflections();
 	}
 }
 

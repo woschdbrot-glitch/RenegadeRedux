@@ -422,7 +422,7 @@ bool Rhi_Get_Ray_Traced_GI(void);
 void Rhi_Set_Ray_Traced_Relight(bool on);
 bool Rhi_Get_Ray_Traced_Relight(void);
 // Vulkan rendering enhancements (Video options / command line); read when the device is created.
-enum class RhiEnhancement { BUMP_MAPS, SMOOTH_SILHOUETTES, SOFT_PARTICLES, VOLUMETRIC_FOG, DYNAMIC_LIGHTS, HDR, EMISSIVE_LIGHTS, WATER, MOTION_BLUR, DEPTH_OF_FIELD, VOLUMETRIC_SMOKE, GRASS, ANTIALIASING, SUN_SHADOWS, AMBIENT_OCCLUSION, WEATHER, COUNT };	// the last three: without ray tracing
+enum class RhiEnhancement { BUMP_MAPS, SMOOTH_SILHOUETTES, SOFT_PARTICLES, VOLUMETRIC_FOG, DYNAMIC_LIGHTS, HDR, EMISSIVE_LIGHTS, WATER, MOTION_BLUR, DEPTH_OF_FIELD, VOLUMETRIC_SMOKE, GRASS, ANTIALIASING, SUN_SHADOWS, AMBIENT_OCCLUSION, WEATHER, REFLECTIONS, COUNT };	// the last four: without ray tracing
 void Rhi_Set_Enhancement(RhiEnhancement which, bool on);
 bool Rhi_Get_Enhancement(RhiEnhancement which);
 // What the backend can do (implemented per backend). The options menu greys out what it can't.

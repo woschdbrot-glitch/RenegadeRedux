@@ -136,6 +136,22 @@ fn normal_at(p : vec2i, centre : vec3f, sample : i32) -> vec3f {
 // Blades of grass and leaves (wg_plant_shaders.h) are too fine to have a direction of their own.
 fn is_grass(kind : f32) -> bool { return kind > 0.1 && kind < 0.4; }
 fn is_leaf(kind : f32) -> bool { return kind > 0.7 && kind < 0.8; }
+
+// Pixels whose samples belong to different surfaces are done sample by sample.
+fn mixed_pixel(p : vec2i) -> bool {
+	if (SAMPLES == 1) {
+		return false;
+	}
+	let marks = textureLoad(marks_image, p, 0);
+	let first = view_distance(textureLoad(depth_image, p, 0));
+	for (var i = 1; i < SAMPLES; i++) {
+		if (any(abs(textureLoad(marks_image, p, i) - marks) > vec4f(0.02)) ||
+			abs(view_distance(textureLoad(depth_image, p, i)) - first) > 0.02 + first * 0.02) {
+			return true;
+		}
+	}
+	return false;
+}
 )wgsl"
 
 static const char ShadingHeader[] = SHADING_HEADER;		// for wg_weather.cpp
@@ -309,22 +325,6 @@ fn remaining(p : vec2i, sample : i32) -> vec4f {
 		light *= 1.0 - marks.r * sun_shadow(world, normal, at.z, marks.b > 0.7);
 	}
 	return vec4f(vec3f(light), 1.0);
-}
-
-// Pixels whose samples belong to different surfaces are done sample by sample.
-fn mixed_pixel(p : vec2i) -> bool {
-	if (SAMPLES == 1) {
-		return false;
-	}
-	let marks = textureLoad(marks_image, p, 0);
-	let first = view_distance(textureLoad(depth_image, p, 0));
-	for (var i = 1; i < SAMPLES; i++) {
-		if (any(abs(textureLoad(marks_image, p, i) - marks) > vec4f(0.02)) ||
-			abs(view_distance(textureLoad(depth_image, p, i)) - first) > 0.02 + first * 0.02) {
-			return true;
-		}
-	}
-	return false;
 }
 
 @fragment fn fragment_pixels(@builtin(position) position : vec4f) -> @location(0) vec4f {

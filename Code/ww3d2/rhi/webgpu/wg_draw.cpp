@@ -408,6 +408,7 @@ void Device::Destroy_Draw_Resources(void)
 		return;
 	}
 	Destroy_Fog();
+	Destroy_Reflections();
 	Destroy_Smoke_Resources();
 	Destroy_Particle_Resources();
 	Destroy_Water_Resources();
@@ -1050,7 +1051,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base_vertex, UIN
 	}
 	c.sampler_misc = { As_Float(SamplerStates[0][D3DSAMP_MIPMAPLODBIAS]), As_Float(SamplerStates[1][D3DSAMP_MIPMAPLODBIAS]), 0.0f, 0.0f };
 	c.soft = { Soft_Fade(), float(kind), kind == 6 ? GetSunThroughClouds(nullptr) : kind == 5 && StageStates[0][D3DTSS_TEXTURETRANSFORMFLAGS] == 0 ? 1.0f : 0.0f,
-		Textures[0] != nullptr && Textures[0]->GetType() == D3DRTYPE_TEXTURE && static_cast<Texture *>(Textures[0])->Water ? 1.0f : 0.0f };
+		Surface_Mark() };
 	if (marks) {
 		// (the weapon in first person is drawn with a camera of its own: its depth says nothing about where it is)
 		const bool in_world = TraceMode == RhiTraceMode::NORMAL && memcmp(&view, &WorldView, sizeof(view)) == 0;

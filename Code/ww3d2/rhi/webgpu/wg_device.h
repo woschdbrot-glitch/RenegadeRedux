@@ -148,6 +148,7 @@ public:
 	D3DPOOL Pool;
 	GpuImage Gpu;
 	bool Water = false;		// a water surface
+	int Shine = 0;			// 1 metal, 2 polished, 3 glass (Surface_Of_Name)
 	bool WaterMirror = false;	// its painted reflection
 	int Sky = 0;			// 1 a layer of clouds, 2 the sun's disc
 	int Tree = 0;			// leaves: 1 + their kind, -1 a trunk (wg_trees.cpp)
@@ -488,6 +489,11 @@ private:
 	void Draw_Fog(void);
 	void Forget_Fog_Groups(void);
 	void Destroy_Fog(void);
+	float Surface_Mark(void) const;		// wg_reflections.cpp
+	WGPURenderPipeline Get_Reflection_Pipeline(const char *entry, bool apply);
+	void Draw_Reflections(void);
+	void Destroy_Reflection_Targets(void);
+	void Destroy_Reflections(void);
 	void Destroy_Particle_Targets(void);
 	void Destroy_Particle_Resources(void);
 	int Particle_Kind(void) const;
@@ -666,6 +672,14 @@ private:
 	WGPUPipelineLayout FogLayout = nullptr;
 	WGPUBindGroup FogGroups[2] = {};
 	std::unordered_map<uint64_t, WGPURenderPipeline> FogPipelines;
+
+	// Reflections (wg_reflections.cpp)
+	GpuImage ReflectionHalf;
+	WGPUShaderModule ReflectionModules[2] = {};
+	WGPUBindGroupLayout ReflectionGroupLayout = nullptr;
+	WGPUPipelineLayout ReflectionLayouts[2] = {};
+	WGPUBindGroup ReflectionGroups[2] = {};
+	std::unordered_map<std::string, WGPURenderPipeline> ReflectionPipelines;
 
 	// Water (wg_water.cpp)
 	std::vector<WaterDraw> WaitingWater;

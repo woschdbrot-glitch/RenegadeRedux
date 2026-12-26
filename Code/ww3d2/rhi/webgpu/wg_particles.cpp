@@ -58,6 +58,8 @@ const char CopyDepthShader[] = R"wgsl(
 }
 )wgsl";
 
+} // namespace
+
 WGPUBindGroupLayout Create_Texture_Layout(WGPUDevice device, WGPUTextureSampleType type, bool multisampled)
 {
 	WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
@@ -82,7 +84,7 @@ WGPUBindGroup Create_Texture_Group(WGPUDevice device, WGPUBindGroupLayout layout
 	return wgpuDeviceCreateBindGroup(device, &desc);
 }
 
-} // namespace
+int Surface_Of_Name(const std::string &name);		// wg_reflections.cpp
 
 void Device::SetTextureName(RhiBaseTexture *texture, const char *name)
 {
@@ -98,6 +100,7 @@ void Device::SetTextureName(RhiBaseTexture *texture, const char *name)
 	named.Name = lower;
 	named.Tree = Tree_Kind(lower);
 	named.Water = (has("water") || has("wtr") || has("ocean")) && !has("fall") && !has("tib");	// (tiberium pools stay as they are)
+	named.Shine = Surface_Of_Name(lower);
 	named.WaterMirror = named.Water && has("bump");
 	named.Sky = lower.compare(0, 10, "cloudlayer") == 0 ? 1 : lower.compare(0, 4, "sun.") == 0 ? 2 : 0;
 	named.Halo = has("halo") || has("flare") || has("flar0");
