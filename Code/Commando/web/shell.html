@@ -16,9 +16,8 @@
 	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 -->
 <!--
-	Browser shell for the web port (milestone M2: folder picker, copy into OPFS, populate the
-	engine's virtual filesystem before main() runs). No game graphics yet (M1's null backend);
-	this page only gets the engine started and its data files in place.
+	Browser shell for the web port: folder picker, copy into OPFS, populate the engine's virtual
+	filesystem before main() runs, get the graphics card (WebGPU) for it, and the canvas it draws on.
 
 	Never commit or upload real game data: this page only ever touches files the visitor picks
 	in their own browser, copied into that browser's own OPFS (origin-private, never sent
@@ -28,30 +27,43 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Renegade Web (M2 Test)</title>
+<title>Renegade Web (M3 Test)</title>
 <style>
-	body { font-family: sans-serif; background: #111; color: #ddd; padding: 2em; }
+	html, body { height: 100%; margin: 0; }
+	body { font-family: sans-serif; background: #111; color: #ddd; display: flex; flex-direction: column; }
+	#bar { flex: none; font-size: 0.8em; padding: 0.4em 1em; background: #222; }
+	#bar a { color: #9cf; margin-left: 1em; }
+	#panel { flex: 1; overflow: auto; padding: 1em 2em; }
+	#stage { flex: 1; min-height: 0; overflow: hidden; display: none; align-items: center; justify-content: center; background: #000; }
+	#canvas { flex: none; display: block; outline: none; }
 	#picker { font-size: 1.1em; padding: 0.6em 1.2em; }
 	#status { white-space: pre-wrap; font-family: monospace; font-size: 0.85em; margin-top: 1em; }
 	.error { color: #f66; }
 </style>
 </head>
 <body>
-<p>M2-Test: Ordner mit der eigenen Renegade-Installation auswählen, Daten werden
-in den privaten Browser-Speicher (OPFS) kopiert, danach versucht die Engine ein
-Level zu laden (noch ohne Bild).</p>
+<div id="bar"><span id="running">M3-Test</span>
+<a href="?">Hauptmenü</a><a href="?level=M01.mix">Level M01</a><a href="#" id="toggle">Protokoll</a></div>
+<div id="panel">
+<p>Ordner mit der eigenen Renegade-Installation auswählen (den Hauptordner des Spiels, in dem auch
+der Ordner &bdquo;Data&ldquo; liegt). Die Daten werden in den privaten Browser-Speicher kopiert und nirgendwohin gesendet.</p>
 <button id="picker" style="display:none">Ordner auswählen&hellip;</button>
 <input id="folderInput" type="file" webkitdirectory style="display:none">
-<p>Test: <a href="?">nur Hauptmenü</a> | <a href="?level=M01.mix">Level M01 laden</a></p>
-<p id="running"></p>
-<pre id="status">Lädt&hellip;</pre>
+<pre id="status">Lädt&hellip;
+</pre>
+</div>
+<div id="stage"><canvas id="canvas" width="1280" height="720" tabindex="-1"></canvas></div>
 
 <script>
 "use strict";
 
 // The exact files the web build needs for this milestone's test: the shared asset archives
-// plus one mission. Not the whole 1.3 GB install - see docs/WEB_STATUS.md for why.
-const NEEDED_FILES = ["Always.dat", "Always.dbs", "Always2.dat", "M01.mix"];
+// plus the tutorial and the first two missions (the campaign starts with M13). Not the whole
+// 1.3 GB install - see docs/WEB_STATUS.md for why.
+const DATA_FILES = ["Always.dat", "Always.dbs", "Always2.dat", "stylemgr.ini", "M00_Tutorial.mix", "M13.mix", "M01.mix"];
+// The game's fonts lie next to the Data folder.
+const FONT_FILES = ["54251___.TTF", "ARI_____.TTF"];
+const NEEDED_FILES = DATA_FILES.concat(FONT_FILES);
 
 const statusEl = document.getElementById("status");
 const pickerButton = document.getElementById("picker");
@@ -120,45 +132,63 @@ async function copyFileToOpfs(sourceFileHandle, opfsDataDir, name) {
 
 // Firefox and Safari have no showDirectoryPicker, only a folder upload field (nothing is uploaded,
 // the page just gets to read the files). It returns every file below the folder in one flat list;
-// this offers the ones of the Data folder the same way a directory handle would.
+// this offers the ones of one folder the same way a directory handle would.
 function pickFolderWithInput() {
 	const input = document.getElementById("folderInput");
 	return new Promise((resolve, reject) => {
+		const asDirectory = (files) => ({
+			entries: async function* () {
+				yield* files.map((file) => [file.name, { getFile: async () => file }]);
+			}
+		});
 		input.oncancel = () => reject(new Error("Kein Ordner ausgewählt."));
 		input.onchange = () => {
 			const files = Array.from(input.files);
-			const isInData = (file) => /(^|\/)data\/[^/]*$/i.test(file.webkitRelativePath);
-			const depth = (file) => file.webkitRelativePath.split("/").length;
+			const folder = (file) => file.webkitRelativePath.replace(/[^/]*$/, "");
 			// The game's own Data folder is the topmost one; without any, take the picked folder itself.
-			const inData = files.filter(isInData);
-			const candidates = inData.length > 0 ? inData : files;
-			const top = candidates.reduce((least, file) => Math.min(least, depth(file)), Infinity);
-			const entries = candidates.filter((file) => depth(file) === top)
-				.map((file) => [file.name, { getFile: async () => file }]);
+			const dataFolders = files.map(folder).filter((name) => /(^|\/)data\/$/i.test(name))
+				.sort((a, b) => a.split("/").length - b.split("/").length);
+			const picked = files.length > 0 ? files[0].webkitRelativePath.split("/")[0] + "/" : "";
+			const data = dataFolders.length > 0 ? dataFolders[0] : picked;
+			const main = data.replace(/[^/]*\/$/, "");
 			input.value = "";
-			resolve({ entries: async function* () { yield* entries; } });
+			resolve([data, main, picked].map((name) => asDirectory(files.filter((file) => folder(file) === name))));
 		};
 		input.click();
 	});
 }
 
+// The folders to look for files in.
+async function pickFolders() {
+	if (!window.showDirectoryPicker) {
+		return pickFolderWithInput();
+	}
+	const picked = await window.showDirectoryPicker({ id: "renegade-data", mode: "read" });
+	const data = await findEntryCaseInsensitive(picked, "Data");
+	return data ? [data, picked] : [picked];
+}
+
 async function pickFolderAndCopyToOpfs() {
-	const sourceDir = window.showDirectoryPicker
-		? await window.showDirectoryPicker({ id: "renegade-data", mode: "read" })
-		: await pickFolderWithInput();
-	const sourceDataDir = (await findEntryCaseInsensitive(sourceDir, "Data")) || sourceDir;
-	const opfsDataDir = await getOpfsDataDir(true);
+	const folders = await pickFolders();
+	const sources = [];
 	for (const name of NEEDED_FILES) {
-		const sourceFileHandle = await findEntryCaseInsensitive(sourceDataDir, name);
-		if (!sourceFileHandle) {
-			throw new Error("Datei nicht gefunden im gewählten Ordner: " + name);
+		let source = null;
+		for (const folder of folders) {
+			source = source || await findEntryCaseInsensitive(folder, name);
 		}
-		await copyFileToOpfs(sourceFileHandle, opfsDataDir, name);
+		if (!source) {
+			throw new Error("Datei nicht gefunden: " + name + ". Bitte den Hauptordner des Spiels wählen, nicht den Ordner Data darin.");
+		}
+		sources.push([name, source]);
+	}
+	const opfsDataDir = await getOpfsDataDir(true);
+	for (const [name, source] of sources) {
+		await copyFileToOpfs(source, opfsDataDir, name);
 	}
 }
 
 // Reads each needed file out of OPFS and into the engine's own virtual filesystem (MEMFS),
-// under Data/, exactly where init.cpp's Construct_Directory_Structure expects to find it.
+// exactly where the engine expects it: under Data/ (Construct_Directory_Structure in init.cpp), fonts beside it.
 async function populateEngineFilesystem() {
 	const opfsDataDir = await getOpfsDataDir(false);
 	Module.FS.mkdirTree("Data");
@@ -167,25 +197,94 @@ async function populateEngineFilesystem() {
 		const file = await handle.getFile();
 		logLine(name + ": lade in die Engine (" + (file.size / (1024 * 1024)).toFixed(1) + " MB)...");
 		const buffer = await file.arrayBuffer();
-		Module.FS.writeFile("Data/" + name, new Uint8Array(buffer));
+		Module.FS.writeFile((FONT_FILES.includes(name) ? "" : "Data/") + name, new Uint8Array(buffer));
 	}
 }
 
-// "?level=M01.mix" loads that level right after the menu, as there is no picture to click in yet.
+// "?level=M01.mix" loads that level right after the menu.
 // Uses the engine's own unattended test mode (Code/Commando/rendercapture.cpp), playing on for a year.
 function engineArguments() {
 	const level = new URLSearchParams(location.search).get("level");
 	return level ? ["--capture-mission", level, "--capture-play", "31536000"] : [];
 }
 
+// The graphics card. Asking for it takes a moment, which the engine can't wait for itself.
+async function getGraphicsDevice() {
+	if (!navigator.gpu) {
+		throw new Error("Dieser Browser bietet kein WebGPU an, ohne das es kein Bild gibt. Bitte Firefox, Chrome oder Edge "
+			+ "auf den neuesten Stand bringen und die Seite über localhost oder HTTPS öffnen.");
+	}
+	const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+	if (!adapter) {
+		throw new Error("Der Browser gibt die Grafikkarte nicht für WebGPU frei (Grafiktreiber zu alt oder Hardwarebeschleunigung aus?).");
+	}
+	const device = await adapter.requestDevice({
+		requiredFeatures: ["texture-compression-bc"].filter((name) => adapter.features.has(name)),
+		requiredLimits: { maxTextureDimension2D: adapter.limits.maxTextureDimension2D },
+	});
+	device.lost.then((info) => engineStopped("Die Grafikkarte steht nicht mehr zur Verfügung: " + info.message));
+	let errors = 0;
+	device.addEventListener("uncapturederror", (e) => {
+		if (++errors <= 20) {
+			logError("WebGPU: " + e.error.message);
+			console.error("WebGPU: " + e.error.message);
+		}
+	});
+	return device;
+}
+
+const panelEl = document.getElementById("panel");
+const stageEl = document.getElementById("stage");
+const canvasEl = document.getElementById("canvas");
+
+function showPanel(visible) {
+	panelEl.style.display = visible ? "block" : "none";
+	stageEl.style.display = visible ? "none" : "flex";
+}
+document.getElementById("toggle").onclick = (e) => {
+	e.preventDefault();
+	showPanel(panelEl.style.display === "none");
+};
+
+// The engine takes its resolution from the size the canvas has when it starts. After that the picture
+// keeps its shape and is scaled into the window.
+let canvasShape = 0;
+function fitCanvas() {
+	const width = stageEl.clientWidth, height = stageEl.clientHeight;
+	if (width === 0 || height === 0) {
+		return;
+	}
+	const shape = canvasShape || width / height;
+	canvasEl.style.width = Math.floor(Math.min(width, height * shape)) + "px";
+	canvasEl.style.height = Math.floor(Math.min(height, width / shape)) + "px";
+}
+new ResizeObserver(fitCanvas).observe(stageEl);
+
+// Leave these keys to the browser; the engine would take them all.
+for (const type of ["keydown", "keyup"]) {
+	window.addEventListener(type, (e) => {
+		if (["F5", "F11", "F12"].includes(e.key)) {
+			e.stopImmediatePropagation();
+		}
+	}, true);
+}
+canvasEl.addEventListener("contextmenu", (e) => e.preventDefault());
+
 async function startEngine() {
 	logLine("Starte Engine...");
+	Module.preinitializedWebGPUDevice = await getGraphicsDevice();
 	await populateEngineFilesystem();
 	logLine("Dateien bereit, rufe main() auf.");
+	showPanel(false);
+	fitCanvas();
+	canvasShape = canvasEl.clientWidth / canvasEl.clientHeight;
+	runningEl.textContent = "Spiel startet...";
+	// Let the browser show that before the engine keeps it busy.
+	await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 	try {
 		Module.callMain(engineArguments());
 	} catch (e) {
-		logError("Fehler in der Engine: " + e.message + "\n" + (e.stack || ""));
+		engineStopped("Fehler in der Engine: " + e.message + "\n" + (e.stack || ""));
 	}
 }
 
@@ -200,11 +299,15 @@ async function main() {
 
 	if (await opfsHasAllFiles()) {
 		logLine("Spieldaten schon im Browser-Speicher gefunden.");
-		await startEngine();
+		try {
+			await startEngine();
+		} catch (e) {
+			engineStopped("Fehler: " + e.message);
+		}
 		return;
 	}
 
-	logLine("Noch keine Spieldaten im Browser-Speicher. Bitte den Renegade-Datenordner wählen.");
+	logLine("Es fehlen noch Spieldaten im Browser-Speicher. Bitte den Hauptordner des Spiels wählen.");
 	pickerButton.style.display = "inline-block";
 	pickerButton.onclick = async () => {
 		pickerButton.disabled = true;
@@ -219,7 +322,7 @@ async function main() {
 	};
 }
 
-// There is no picture yet, so show that the engine is running: frames in the last second, and in total.
+// Shows that the engine is running: frames in the last second, and in total.
 const runningEl = document.getElementById("running");
 let frameCount = 0;
 let shownFrameCount = 0;
@@ -242,12 +345,14 @@ function engineStopped(text) {
 		stopped = true;
 		runningEl.textContent = "Engine angehalten nach " + frameCount + " Bildern.";
 		logError(text);
+		showPanel(true);
 	}
 }
 window.addEventListener("error", (e) => engineStopped("Fehler in der Engine: " + e.message + "\n" + ((e.error && e.error.stack) || "")));
 window.addEventListener("unhandledrejection", (e) => engineStopped("Fehler: " + e.reason));
 
 var Module = {
+	canvas: document.getElementById("canvas"),
 	noInitialRun: true,
 	postMainLoop: countFrame,
 	onExit: (code) => engineStopped("Engine beendet (Code " + code + ")."),
