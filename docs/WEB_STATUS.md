@@ -44,6 +44,7 @@ Mission 1 von Anfang bis Ende im Browser.
   Löschen, Lautstärke, Export/Import. Die Uhrzeit in der Liste ist UTC (derselbe Code wie unter Windows),
   nach einem Import zählt der Zeitpunkt des Imports. Der Browser darf OPFS bei knapper Festplatte
   leeren (`navigator.storage.persist()` wird nicht angefragt, Firefox fragt dafür nach).
+- Der Inhaber hat Ton und Speichern am 2026-12-26 in Firefox bestätigt ("funktioniert").
 - **Offen:** Mission 1 von Anfang bis Ende durchspielen (Abnahme durch den Inhaber). Videos fehlen (Bink).
 
 **M3 (Erstes Bild) – abgenommen am 2026-12-26** (der Inhaber hat auch das Tutorial
