@@ -119,24 +119,15 @@ inline void GetSystemTime(SYSTEMTIME *out)
 	out->wMilliseconds = static_cast<WORD>(ms);
 }
 
-// No real keyboard/mouse polling here yet (input wiring is milestone M4, see CLAUDE.md);
-// these keep wwui's existing Windows-style polling calls compiling with an honest "nothing
-// is pressed" answer until that's replaced with real SDL3 input.
 inline unsigned long GetTickCount(void)
 {
 	using namespace std::chrono;
 	static const auto start = steady_clock::now();
 	return static_cast<unsigned long>(duration_cast<milliseconds>(steady_clock::now() - start).count());
 }
-inline bool GetKeyboardState(uint8_t *state)
-{
-	memset(state, 0, 256);
-	return true;
-}
-inline short GetAsyncKeyState(int)
-{
-	return 0;
-}
+// Virtual keys from SDL's keyboard (sdlkeys.cpp).
+bool GetKeyboardState(uint8_t *state);
+short GetAsyncKeyState(int key);
 inline void Sleep(unsigned long milliseconds)
 {
 	std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
@@ -187,9 +178,7 @@ inline bool GetUserNameA(char *buffer, DWORD *size)
 
 extern bool GameInFocus;
 
-// The game's main window handle. On this platform it is always null for now (no real SDL3
-// window is wired up yet - that is milestone M3/M4, see CLAUDE.md); a null RHI backend and a
-// null window handle are consistent with each other.
+// The game's main window handle. Without Windows it is the SDL_Window, as an opaque handle.
 extern HWND MainWindow;
 
 #ifdef _WIN32

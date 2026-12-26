@@ -25,6 +25,7 @@ set(WWLIB_SRC
     mpmath.cpp
     mpu.cpp
     msgloop.cpp
+    sdlkeys.cpp
     multilist.cpp
     mutex.cpp
     nstrdup.cpp
@@ -99,6 +100,7 @@ set(WWLIB_SRC
     mpmath.h
     mpu.h
     msgloop.h
+    sdlkeys.h
     multilist.h
     mutex.h
     Notify.h

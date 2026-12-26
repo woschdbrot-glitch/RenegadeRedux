@@ -167,6 +167,7 @@ public:
 	static void SDL3_Key_Pressed(SDL_KeyboardEvent* evt);
 	static void SDL3_Mouse_Motion_Event(SDL_MouseMotionEvent* evt);
 	static void SDL3_Mouse_Button_Event(SDL_MouseButtonEvent* evt);
+	static void SDL3_Mouse_Wheel_Event(SDL_MouseWheelEvent* evt);
 #endif
 
 private:

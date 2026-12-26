@@ -20,8 +20,7 @@
 
 #include "directinput.h"
 #include "debug.h"
-#include "systimer.h"
-#include <SDL3/SDL_keyboard.h>
+#include "timemgr.h"
 #include <SDL3/SDL_events.h>
 
 char						DirectInput::DIKeyboardButtons[NUM_KEYBOARD_BUTTONS];
@@ -36,7 +35,15 @@ void *					DirectInput::DirectInputLibrary = nullptr;
 int						DirectInput::LastKeyPressed = 0;
 bool						DirectInput::RawMouseWanted = false;
 bool						DirectInput::RawMouse = false;
-static uint32_t last_mouse_time = 0;
+
+#define		BUTTON_BIT_DOUBLE				8
+#define		BUTTON_DOUBLE_THRESHHOLD	0.25f
+
+// What the events since the last Read did to the buttons and axes; Read makes it the state of the frame.
+static char	PendingKeys[DirectInput::NUM_KEYBOARD_BUTTONS];
+static char	PendingMouse[DirectInput::NUM_MOUSE_BUTTONS];
+static float	PendingAxis[DirectInput::NUM_MOUSE_AXIS];
+static const int	WHEEL_STEP = 120;		// Windows' WHEEL_DELTA
 
 bool						DirectInput::MouseLock = true;		// OpenW3D: lock mouse to window (not implemented for SDL3)
 bool						DirectInput::MenuMode = false;
@@ -49,11 +56,25 @@ void DirectInput::Process_Raw_Input( void * ) {}
 void DirectInput::Set_Mouse_Lock( bool onoff ) { MouseLock = onoff; }
 void DirectInput::Set_Menu_Mode( bool onoff ) { MenuMode = onoff; }
 
-// Temp State Table (only for joystick currently)
-char	Button_State_Table[4] = {	0,
-								DirectInput::DI_BUTTON_HIT | DirectInput::DI_BUTTON_HELD,
-								DirectInput::DI_BUTTON_RELEASED,
-								DirectInput::DI_BUTTON_HELD };
+// Notes a press or release. A button pressed and released between two reads is hit and released in that frame.
+static void Note_Button( char &pending, bool down )
+{
+	if ( down ) {
+		pending |= DirectInput::DI_BUTTON_HIT | DirectInput::DI_BUTTON_HELD;
+	} else {
+		pending |= DirectInput::DI_BUTTON_RELEASED;
+		pending &= ~DirectInput::DI_BUTTON_HELD;
+	}
+}
+
+// Moves the noted changes into the state: HIT and RELEASED are for one frame, HELD lasts.
+static void Take_Buttons( char *state, char *pending, int count )
+{
+	for ( int i = 0; i < count; i++ ) {
+		state[i] = pending[i];
+		pending[i] &= DirectInput::DI_BUTTON_HELD;
+	}
+}
 
 void DirectInput::Init( void )
 {
@@ -71,6 +92,9 @@ void DirectInput::Flush( void )
 	memset( DIMouseButtons, 0, sizeof(DIMouseButtons) );
 	memset( DIMouseAxis, 0, sizeof(DIMouseAxis) );
 	memset( DIJoystickButtons, 0, sizeof(DIJoystickButtons) );
+	memset( PendingKeys, 0, sizeof(PendingKeys) );
+	memset( PendingMouse, 0, sizeof(PendingMouse) );
+	memset( PendingAxis, 0, sizeof(PendingAxis) );
 }
 
 void DirectInput::Acquire(void)
@@ -85,48 +109,54 @@ void DirectInput::Unacquire(void)
 
 void DirectInput::ReadKeyboard( void )
 {
-    const bool *key_states = SDL_GetKeyboardState(NULL);
+	Take_Buttons( DIKeyboardButtons, PendingKeys, NUM_KEYBOARD_BUTTONS );
 
-    for (int i = 0; i < sizeof( DIKeyboardButtons ); i++ ) {
-		DIKeyboardButtons[i] &= DI_BUTTON_HELD;	// make off all but the STATE
-	}
-
-    for(int idx = 0; idx < NUM_KEYBOARD_BUTTONS; idx++){
-        if ( key_states[idx] ) {
-            DIKeyboardButtons[ idx ] |= DI_BUTTON_HIT;
-            DIKeyboardButtons[ idx ] |= DI_BUTTON_HELD;
-            LastKeyPressed = idx;
-        } else {
-            DIKeyboardButtons[ idx ] |= DI_BUTTON_RELEASED;
-            DIKeyboardButtons[ idx ] &= ~DI_BUTTON_HELD;
-        }
-    }
-
-
+	// Set Dupe Keys
+	DIKeyboardButtons[ DIK_CONTROL ]	= DIKeyboardButtons[ DIK_LCONTROL ]	| DIKeyboardButtons[ DIK_RCONTROL ];
+	DIKeyboardButtons[ DIK_SHIFT ]	= DIKeyboardButtons[ DIK_LSHIFT ]	| DIKeyboardButtons[ DIK_RSHIFT ];
+	DIKeyboardButtons[ DIK_ALT ]		= DIKeyboardButtons[ DIK_LALT ]		| DIKeyboardButtons[ DIK_RALT ];
+	DIKeyboardButtons[ DIK_WIN ]		= DIKeyboardButtons[ DIK_LWIN ]		| DIKeyboardButtons[ DIK_RWIN ];
 }
 
 void DirectInput::ReadMouse( void )
 {
-	uint32_t now_ms = TIMEGETTIME();
+	Take_Buttons( DIMouseButtons, PendingMouse, NUM_MOUSE_BUTTONS );
 
-	if(now_ms - last_mouse_time < 16){
-		// don't clear out the data if it's too new, otherwise we don't get any mouse events
-		return;
+	for ( int i = 0; i < NUM_MOUSE_AXIS; i++ ) {
+		DIMouseAxis[i] = (int)PendingAxis[i];
+		PendingAxis[i] -= (float)DIMouseAxis[i];	// parts of a step count next time
 	}
 
-	for (int i = 0; i < sizeof( DIMouseButtons ); i++ ) {
-		DIMouseButtons[i] &= DI_BUTTON_HELD;	// make off all but the STATE
+	//
+	//	"Eat" the left mouse button as necessary
+	//
+	if ( DIMouseButtons[ BUTTON_MOUSE_LEFT & 0xFF ] & DI_BUTTON_RELEASED ) {
+		EatMouseHeld = false;
 	}
-
-	for (int i = 0; i < (sizeof( DIMouseAxis )/sizeof( DIMouseAxis[0] ) ); i++ ) {
-		DIMouseAxis[i] = 0;
+	if ( EatMouseHeld ) {
+		DIMouseButtons[ BUTTON_MOUSE_LEFT & 0xFF ] = DI_BUTTON_RELEASED;
 	}
 }
 
 void DirectInput::Read( void )
 {
-    ReadKeyboard();
+	ReadKeyboard();
 	ReadMouse();
+	Update_Double_Clicks();
+}
+
+void DirectInput::Update_Double_Clicks( void )
+{
+	const float time_delta = TimeManager::Get_Frame_Real_Seconds();
+	for ( int index = 0; index < NUM_KEYBOARD_BUTTONS; index++ ) {
+		ButtonLastHitTime[index] += time_delta;
+		if ( DIKeyboardButtons[index] & DI_BUTTON_HIT ) {
+			if ( ButtonLastHitTime[index] <= BUTTON_DOUBLE_THRESHHOLD ) {
+				DIKeyboardButtons[index] |= BUTTON_BIT_DOUBLE;
+			}
+			ButtonLastHitTime[index] = 0;
+		}
+	}
 }
 
 void DirectInput::Eat_Mouse_Held_States (void)
@@ -145,45 +175,39 @@ int	DirectInput::Get_Joystick_Axis_State( JoystickAxis axis )
 	return 0;
 }
 
-void DirectInput::SDL3_Key_Pressed(SDL_KeyboardEvent* evt){
+void DirectInput::SDL3_Key_Pressed( SDL_KeyboardEvent *evt )
+{
+	if ( evt->repeat || evt->scancode <= SDL_SCANCODE_UNKNOWN || evt->scancode >= DIK_SHIFT ) return;
+	Note_Button( PendingKeys[ evt->scancode ], evt->down );
 	if ( evt->down ) {
-		DIKeyboardButtons[ evt->scancode ] |= DI_BUTTON_HIT;
-		DIKeyboardButtons[ evt->scancode ] |= DI_BUTTON_HELD;
 		LastKeyPressed = evt->scancode;
-	} else {
-		DIKeyboardButtons[ evt->scancode ] |= DI_BUTTON_RELEASED;
-		DIKeyboardButtons[ evt->scancode ] &= ~DI_BUTTON_HELD;
 	}
 }
 
-void DirectInput::SDL3_Mouse_Motion_Event(SDL_MouseMotionEvent* evt){
-	CursorPos[1] = evt->y;
-	CursorPos[0] = evt->x;
-	DIMouseAxis[1] = (int)evt->yrel;
-	DIMouseAxis[0] = (int)evt->xrel;
-
-	last_mouse_time = TIMEGETTIME();
+// The event's position must be in pixels of the game's picture (Commando/sdlevents.cpp).
+void DirectInput::SDL3_Mouse_Motion_Event( SDL_MouseMotionEvent *evt )
+{
+	CursorPos.X = evt->x;
+	CursorPos.Y = evt->y;
+	PendingAxis[ MOUSE_X_AXIS ] += evt->xrel;
+	PendingAxis[ MOUSE_Y_AXIS ] += evt->yrel;
 }
 
-void DirectInput::SDL3_Mouse_Button_Event(SDL_MouseButtonEvent* evt){
+void DirectInput::SDL3_Mouse_Button_Event( SDL_MouseButtonEvent *evt )
+{
 	int index = 0;
-	if(evt->button = 2){
-		index = 0;
-	}else if(evt->button == 1){
-		index = 1;
-	}else if(evt->button == 0){
-		index = 2;
-	}else{
-		// drop it like it's hot, we don't use this button
-		return;
+	switch ( evt->button ) {
+		case SDL_BUTTON_LEFT:	index = BUTTON_MOUSE_LEFT; break;
+		case SDL_BUTTON_RIGHT:	index = BUTTON_MOUSE_RIGHT; break;
+		case SDL_BUTTON_MIDDLE:	index = BUTTON_MOUSE_CENTER; break;
+		default: return;
 	}
+	Note_Button( PendingMouse[ index & 0xFF ], evt->down );
+}
 
-	if(evt->down){
-		DIMouseButtons[ index ] |= DI_BUTTON_HIT;
-		DIMouseButtons[ index ] |= DI_BUTTON_HELD;
-	} else {
-		DIMouseButtons[ index ] |= DI_BUTTON_RELEASED;
-		DIMouseButtons[ index ] &= ~DI_BUTTON_HELD;
-		EatMouseHeld = false;
-	}
+void DirectInput::SDL3_Mouse_Wheel_Event( SDL_MouseWheelEvent *evt )
+{
+	const float steps = evt->direction == SDL_MOUSEWHEEL_FLIPPED ? -evt->y : evt->y;
+	PendingAxis[ MOUSE_Z_AXIS ] += steps * WHEEL_STEP;
+	CursorPos.Z += steps * WHEEL_STEP * 2;		// as the Windows version counts it
 }

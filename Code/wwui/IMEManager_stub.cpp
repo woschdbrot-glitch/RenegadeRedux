@@ -49,6 +49,11 @@ void IMEManager::Enable(void)
 {
 }
 
+bool IMEManager::ProcessMessage(HWND, UINT, WPARAM, LPARAM, LRESULT &)
+{
+	return false;
+}
+
 void IMEManager::GetTargetClause(unsigned int &start, unsigned int &end)
 {
 	start = 0;

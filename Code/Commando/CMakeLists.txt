@@ -564,6 +564,10 @@ if(EMSCRIPTEN)
     list(APPEND COMMANDO_SRC slavemaster_stub.cpp GameSpy_QnR_stub.cpp ConsoleMode_stub.cpp gamespyadmin_stub.cpp AutoStart_stub.cpp bandwidthcheck_stub.cpp)
 endif()
 
+if(W3D_BUILD_OPTION_SDL3)
+    list(APPEND COMMANDO_SRC sdlevents.cpp sdlevents.h)
+endif()
+
 # Targets to build.
 if(W3D_CLIENT) # Full game client
     add_executable(renegade WIN32 ${COMMANDO_SRC})
@@ -591,6 +595,8 @@ if(W3D_CLIENT) # Full game client
             # Everything shell.html sets on Module; postMainLoop is not in the default list.
             "-sINCOMING_MODULE_JS_API=canvas,noInitialRun,onAbort,onExit,onRuntimeInitialized,postMainLoop,print,printErr"
             "-sALLOW_MEMORY_GROWTH=1"
+            # "Quit" in the menu ends the program for good and tells the page (onExit).
+            "-sEXIT_RUNTIME=1"
             # Generous but still well under wasm32's 4 GB ceiling (see CLAUDE.md); M2's data
             # set (Always.dat/.dbs/Always2.dat/one mission mix) measures around 630 MB.
             "-sMAXIMUM_MEMORY=2048MB"

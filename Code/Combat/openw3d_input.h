@@ -123,20 +123,15 @@
 #define DIK_RALT SDL_SCANCODE_RALT
 #define DIK_LWIN SDL_SCANCODE_LGUI
 #define DIK_RWIN SDL_SCANCODE_RGUI
-#define DIK_LMENU SDL_SCANCODE_MENU
-#define DIK_RMENU SDL_SCANCODE_MENU
-
-// these keys are modifiers in SDL, not keys as in directinput
-#define DIK_LCONTROL SDL_KMOD_LCTRL
-#define DIK_RCONTROL SDL_KMOD_RCTRL
-// #define DIK_CONTROL SDL_KMOD_CTRL
-// #define DIK_SHIFT SDL_KMOD_SHIFT
-// #define DIK_ALT SDL_KMOD_ALT
-// #define DIK_WIN (SDLK_LMETA | SDLK_RMETA)
-#define DIK_APPS SDL_SCANCODE_UNKNOWN
+#define DIK_LMENU SDL_SCANCODE_LALT
+#define DIK_RMENU SDL_SCANCODE_RALT
+#define DIK_LCONTROL SDL_SCANCODE_LCTRL
+#define DIK_RCONTROL SDL_SCANCODE_RCTRL
+#define DIK_APPS SDL_SCANCODE_APPLICATION
 
 struct SDL_KeyboardEvent;
 struct SDL_MouseMotionEvent;
 struct SDL_MouseButtonEvent;
+struct SDL_MouseWheelEvent;
 
 #endif
