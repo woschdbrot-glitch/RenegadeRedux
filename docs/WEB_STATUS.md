@@ -37,8 +37,20 @@ lädt. Stand siehe Abschnitt "M2: Fortschritt" unten.
   Auf schwächeren Karten nicht gemessen.
 - Das Optionsmenü graut aus, was der jeweilige Renderer nicht kann (`Rhi_Supports_*`). Noch ohne Wirkung, aber wählbar:
   HD textures, Headphone 3D audio, Room reverb.
-- Punkte 1 bis 3 vom Inhaber in Firefox bestätigt. **Pause auf seinen Wunsch; weiter geht es mit Punkt 4.**
-- Offen: Punkte 4 bis 7 (Schatten/SSAO; Wasser, Partikel, Wetter, Gras, Bäume; HD-Texturen; Nebel, Reflexionen, Upscaling).
+- Punkte 1 bis 3 vom Inhaber in Firefox bestätigt.
+- **Gebaut und geprüft, Punkt 4: Sonnenschatten und Kontaktschatten** (Bestätigung des Inhabers steht aus). Schalter "Sun shadows" und
+  "Ambient occlusion" (dieselben Einstellungen wie `RayTracedShadows`/`RayTracedAO`, Vorgabe aus, wirken sofort). Aufbau siehe
+  Kopf von `rhi/webgpu/wg_shadows.cpp`: 3 Schattenkarten zu 2048² je für Level und Bewegliches, SSAO in halber Auflösung, beides nach
+  der undurchsichtigen Welt aufmultipliziert. Die Schatten des Levels selbst stecken schon in seinen Farben; dazu kommen
+  nur die von Figuren, Fahrzeugen und anderem Beweglichen, auch vom eigenen Körper in der Ich-Ansicht.
+  - Gegen Windows mit Raytracing (je 8 Blicke, Kantenglättung im Web an): über 8/255 weichen in M00 1,2 bis 6,6 %, in M01 0,4 bis
+    5,1 % der Pixel ab, die Helligkeit um höchstens etwa 1. In M01 vor allem ein dunkler Streifen im Wasser, den nur Windows zeichnet.
+  - Alles aus: M01 wie vorher (bis 0,4 %). Windows-Bau mit Raytracing in M00 bitgleich zu vorher, 7 Tests bestanden.
+  - Geprüft: Firefox und Chromium, Levelwechsel, Fenstergröße; Umschalten im Pausenmenü (Wirkung im Bild nur in Chromium verglichen).
+  - Bildrate wie oben gemessen (neuer Lauf, 2560x1372): ohne Effekte 744, Kantenglättung 729, dazu Sonnenschatten 539,
+    dazu Kontaktschatten 578, dazu beide 463 Bilder/s (2,16 statt 1,37 ms je Bild).
+  - Nicht geprüft: Flimmern der Schattenkanten in Bewegung (nur Standbilder), schwächere Grafikkarten.
+- Offen: Punkte 5 bis 7 (Wasser, Partikel, Wetter, Gras, Bäume; HD-Texturen; Nebel, Reflexionen, Upscaling).
 
 **M4 (Spielbar) – abgenommen am 2026-12-26** (Mission 1 vom Inhaber ohne Probleme durchgespielt). Ziel: Eingabe, Ton, Speichern; Abnahme:
 Mission 1 von Anfang bis Ende im Browser.
